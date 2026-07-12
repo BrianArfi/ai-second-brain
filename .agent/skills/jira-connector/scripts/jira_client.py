@@ -56,12 +56,12 @@ BOARDS = {
     },
     52: {
         "name": "Marketplace",
-        "domain": "exampleclient.atlassian.net",
+        "domain": "yourcompany.atlassian.net",
         "project_key": "MP"
     },
     76: {
         "name": "Platform Team",
-        "domain": "exampleclient.atlassian.net",
+        "domain": "yourcompany.atlassian.net",
         "project_key": "ABC"
     }
 }
