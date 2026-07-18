@@ -39,8 +39,8 @@ Read any new meeting notes found (these won't be in existing summaries yet).
 ### 1d. Slack - read this week's messages
 
 **Work Slack** (via MCP Slack connector - built-in):
-- Search for messages from the past 7 days mentioning key projects: ExampleClient, Example Program, B2C, Seller Portal, ExampleClient, ExampleClient
-- Look for decisions made, blockers raised, action items assigned to You
+- Search for messages from the past 7 days mentioning key projects: ExampleProgram, Example Program, B2C, Seller Portal, ExampleVendor, ExampleProgram
+- Look for decisions made, blockers raised, action items assigned to the owner
 
 **Secondary-client Slack** (via `.agent/skills/secondary-slack-connector` if token is valid):
 - Check if token is valid. If expired, flag it and skip - do not silently omit.
@@ -71,7 +71,7 @@ Synthesize everything from Phase 1 into a review. Structure:
 - **Overdue items** still unresolved
 
 ### Work - Last Week
-- **Example App**: ExampleClient, ExampleClient, App Verification status
+- **Example App**: ExampleVendor, ExampleProgram, App Verification status
 - **Example Program / ExampleCo**: Standalone app progress, CMS phase 2
 - **Seller Portal / Marketplace**: Any blockers or progress
 - **Operations**: Operational failures strategy - still overdue?
@@ -102,7 +102,7 @@ Pick the highest-leverage items - not the longest list. If there are P0 blockers
 List meetings from the coming week calendar and what needs to be prepared for each.
 
 ### Unblocking Actions
-Specific asks or follow-ups needed from others (tag the stakeholder: YourManager, Teammate, Teammate, Teammate, etc.)
+Specific asks or follow-ups needed from others (tag the stakeholder: YourManager, Teammate, etc.)
 
 ---
 
@@ -130,7 +130,7 @@ Present a concise summary (not the full report) with:
 
 1. **3-sentence recap of last week** - what actually moved?
 2. **Top 3 priorities for this week** - be specific, not generic
-3. **Blockers that need You's attention** - anything stuck waiting on a decision or someone else
+3. **Blockers that need the owner's attention** - anything stuck waiting on a decision or someone else
 4. **Calendar heads-up** - key meetings this week and what to prep
 5. **Token/auth issues** - list any expired tokens that prevented a full scan
 
