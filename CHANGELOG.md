@@ -1,9 +1,10 @@
 # Changelog
 
-All notable changes to the AI Second Brain public template. Newest first.
+All notable changes to the AI Second Brain harness. Newest first.
 
-This template is kept in sync from a private working repo; each release is a scrubbed
-snapshot with all credentials, tokens, real client names, and personal data removed.
+This is the private working repo. The public template (`ai-second-brain`) is a scrubbed
+mirror kept in sync from here, with all credentials, tokens, real client names, and
+personal data removed.
 
 ## 2026-07-18
 
@@ -20,21 +21,35 @@ snapshot with all credentials, tokens, real client names, and personal data remo
   optimization so the next report shows each change next to its observed effect. New
   dashboard panel (`/api/token-efficiency`) renders the trend, top hotspots, and the
   what-changed log; weekly planning picks at most one hotspot to optimize.
-- **PRD publish chain**: `scripts/publish_prd.sh` (gate → convert → embed → format →
-  share → restrict → verify, update-in-place, hard-fails loudly at every step) and
+- **PRD publish chain**: `scripts/publish_prd.sh` (gate, convert, embed, format,
+  share, restrict, verify, update-in-place, hard-fails loudly at every step) and
   `scripts/readability_gate.py` (wall-of-text lint before publish, post-publish verify,
   `--allow-public` for intentionally public docs).
 - **Meeting-coverage tripwire** (`meeting-recorder/mom_reconcile.py`): enumerates the
-  day from the live recorder API (never a stale local registry), tri-state exit
+  day from the live recorder API, never a stale local registry, tri-state exit
   (covered / gaps / cannot-verify), grace window for just-ended meetings, skips
   recordings that belong to other workspaces, designed to run on its own cron.
 - **Inbox hub** (dashboard): conversations with context-aware reply drafts and an
   approve-before-send flow; drafts can never send themselves. Command-queue workers are
   draft-only by tool policy, not just by prompt.
+- **GA4 connector** (`.agent/skills/ga4-connector/`): read-only Google Analytics 4 CLI
+  for AI agents. Actions: `snapshot` (KPIs, % deltas vs previous period, top
+  pages/sources/events/countries/devices, daily trend, new-vs-returning, one call),
+  `report` (custom dimensions/metrics/filters), `realtime`, `top` presets, `meta`
+  (dimension/metric discovery incl. custom definitions), `accounts`, `property`.
+  Two-step headless OAuth helper reuses the shared work Google OAuth client
+  (`analytics.readonly` scope); token auto-refreshes, cron-safe. Set your property id
+  in `config.example.json` to `config.json` or via `set-default`. Design adapted from
+  the official `googleanalytics/google-analytics-mcp` tool surface and
+  `Bin-Huang/google-analytics-cli` (CLI-first JSON output). SKILL.md includes an
+  analysis SOP: snapshot first, drill anomalies with segmented reports, weight by
+  revenue/conversion over raw traffic, every insight ends in an owned action item.
+  Prereq: enable Google Analytics Data API and Admin API on the Cloud project that
+  owns your OAuth client.
 
 ### Security
-- **Dashboard access control**: per-request client-IP allowlist (loopback + auto-detected
-  WSL gateway + `DASHBOARD_ALLOWED_IPS`) enforced for every route, including the
+- **Dashboard access control**: per-request client-IP allowlist (loopback, auto-detected
+  WSL gateway, `DASHBOARD_ALLOWED_IPS`) enforced for every route, including the
   send-capable endpoints. 403 for everything else.
 - **Headless AI runs de-fanged**: background inbox/digest/enrichment tasks now get
   narrowly scoped tool allowlists (no unscoped shell) since their prompts embed
@@ -55,21 +70,44 @@ snapshot with all credentials, tokens, real client names, and personal data remo
   mermaid-embed failures are no longer masked, stale cron times corrected in SOPs, the
   Claude binary fallback fails loudly instead of silently using a broken wrapper.
 
-### Added (from the prior unreleased batch)
-- **GA4 connector** (`.agent/skills/ga4-connector/`): read-only Google Analytics 4 CLI
-  for AI agents. Actions: `snapshot` (KPIs + % deltas vs previous period + top
-  pages/sources/events/countries/devices + daily trend + new-vs-returning, one call),
-  `report` (custom dimensions/metrics/filters), `realtime`, `top` presets, `meta`
-  (dimension/metric discovery incl. custom definitions), `accounts`, `property`.
-  Two-step headless OAuth helper reuses the shared work Google OAuth client
-  (`analytics.readonly` scope); token auto-refreshes, cron-safe. Set your property id
-  in `config.example.json` → `config.json` or via `set-default`. Design adapted from
-  the official `googleanalytics/google-analytics-mcp` tool surface and
-  `Bin-Huang/google-analytics-cli` (CLI-first JSON output). SKILL.md includes an
-  analysis SOP: snapshot first, drill anomalies with segmented reports, weight by
-  revenue/conversion over raw traffic, every insight ends in an owned action item.
-  Prereq: enable Google Analytics Data API + Admin API on the Cloud project that
-  owns your OAuth client.
+## 2026-07-16
+
+### Added
+- **Hours tab + `work-hours` skill**: reconstructs the owner's actual working hours per day
+  from digital traces alone, no manual timesheet. Sources: Claude Code session
+  transcripts (interactive streams vs. automated cron runs kept separate), meetings from
+  the Fathom registry merged with Google Calendar, and git commits as corroborating
+  markers. A workday runs 04:00 WIB to 04:00 WIB the next day so late-night work counts
+  to the day it started on.
+- **Leverage, the productivity multiplier.** Three numbers per day, kept honestly
+  distinct: `actual_h` is the union of all blocks, the real hours worked; `effective_h`
+  sums every parallel stream, so running three agents at once counts three times;
+  `leverage` is `effective_h / actual_h`. The dashboard's "Methodology & sources" card
+  labels `actual_h` and `effective_h` as measured from real session data, and the
+  AI-speed multiplier used to estimate manual-equivalent hours as an assumed constant,
+  overridable via `--ai-speed` or `WORK_HOURS_AI_SPEED`, so nobody mistakes an estimate
+  for a measurement.
+- State lives in `journal/state/work_hours.json` (served at `/api/work-hours`) with an
+  incremental per-file parse cache; CLI is `work_hours.py sweep [--backfill N]` and
+  `work_hours.py show`.
+
+## 2026-07-13
+
+### Added
+- **Command-queue draft-only dispatch + dashboard approval surface.** The `command-queue`
+  skill scans ticket-comments addressed to the owner, routes each to a model and effort tier
+  by the CLAUDE.md subagent table, and dispatches a detached headless `claude -p` worker
+  per comment. Workers are locked to `read` plus `Write` under `journal/ai_drafts/**`
+  only, no `Edit`, `Bash`, ticket mutation, send, or Jira/Drive writes, so an unattended
+  worker cannot touch client state. A finished worker lands in a `review` state; the
+  dashboard's "Commands awaiting your approval" card on Today opens each draft in a
+  drawer, and an ack endpoint clears it once the owner has looked at it.
+- Doc links inside dashboard cards now render as drawer openers for relative-path
+  markdown, so a BRD or PRD referenced from a card reads in place instead of needing a
+  separate open.
+- Fixed a headless-auth trap in WSL: `which claude` was resolving to the Windows binary
+  on `/mnt/c`, which reads Windows-side config and reports `loggedIn:false`. Both
+  command-queue and the dashboard AI-task spawner now prefer the npm-global WSL install.
 
 ## 2026-07-12
 
@@ -80,20 +118,14 @@ snapshot with all credentials, tokens, real client names, and personal data remo
   (cron-job truthfulness checks), and `slack-tracker` (stateful mention ledger). These are
   the state machines the dashboard visualizes; their data stays local under `journal/state/`.
 - **More skills**: `fathom-frame-grab`, `gemini-image`, `google-ads-connector`,
-  `proactive-assistant`, `interview-assistant` (hiring toolkit: CV parser, interview plan +
-  assessment templates), and `work-link-sync`.
+  `proactive-assistant`, `interview-assistant` (hiring toolkit: CV parser, interview plan
+  and assessment templates), and `work-link-sync`.
 - **Document templates** (`templates/`): meeting-minutes and PRD skeletons used by the
   meeting recorder and PRD pipeline.
 - **Integration wizard** (`setup/connect.py` + `integrations.json`): interactive CLI that
   wires MCP servers into your Claude Code settings from a catalog.
 - **Curated helper scripts** (`scripts/`): registry sync, Google Docs image/table helpers,
   collaborator sharing, audio transcription, weekly-report tabs, doc indexer, maintenance.
-
-### Fixed
-- `daily_update_runner.py` shipped with a syntax error (an over-eager scrub step cut a
-  generated-markdown f-string in half). The scrub is now markdown-scoped and every published
-  Python/JS file is syntax-checked.
-
 - **Meeting recorder** (`meeting-recorder/`): record and transcribe meetings locally on
   your own machine, with an automatic minutes draft. Cross-platform capture (macOS
   avfoundation, Windows WASAPI, Linux PulseAudio), local GPU transcription via whisper.cpp
@@ -115,12 +147,71 @@ snapshot with all credentials, tokens, real client names, and personal data remo
   screenshots (`img/`) for the Google, Slack, and Jira setup flows. Token values in every
   illustration are masked; no real credentials are shown.
 
+### Fixed
+- `daily_update_runner.py` shipped with a syntax error (an over-eager scrub step cut a
+  generated-markdown f-string in half). The scrub is now markdown-scoped and every published
+  Python/JS file is syntax-checked.
+- `token-tracker`: flattened the API payload, made the display table token-first, and
+  hardened task-type classification.
+
 ### Changed
 - Harness refresh synced from the working repo: morning/evening update workflows, the MOM and
   weekly-planning commands, the daily-update quality rubric, and the Google Calendar, Drive,
   and make-pdf connectors.
 - Workshop deck (`docs/workshop/2026-07-11/`) expanded with the full capability showcase and
   talk track.
+
+## 2026-07-11
+
+### Added
+- **Visual dashboard redesign, v1 through v4.** Four same-day passes that took the
+  dashboard from a 13-tab prototype to a 4-tab glanceable cockpit:
+  - **v1**: full frontend rewrite into Today / Work / Meetings / System with hash
+    routing, progressive disclosure, a small component library, a validated dark
+    palette, staleness dimming, and expansion state that survives a reload. Server
+    grew a shared `/api/overview` payload. Dead data sources (`insights.json`, a
+    58 KB `Dashboard.md` on a 60-second poll loop) stopped being rendered as if live.
+  - **v2**: Portfolio to Initiative to Task to Subtask drill-down with breadcrumbs, an
+    internal-first task model (`initiative_id` plus `jira_key` plus `parent_id`), Jira
+    chips that link straight to `yourcompany`/`examplevendor` by prefix, one-click
+    "Chase" from a blocker into `waiting-watchdog`, cost-savings visibility, and
+    meeting action items surfaced directly on their cards.
+  - **v3**: an always-on visual identity (spectrum hairline, brand glow, tile shimmer,
+    alarm red reserved for real alarms), the Portfolio drill became a slide-over that
+    preserves context, auto-detected reference chips for tasks/decisions/commitments,
+    real charts (priority distribution, project donut, activity sparkline, meetings per
+    week), and a Harness Map that replaced a plain inventory list.
+  - **v4**: an AI task runner reachable from the dashboard itself. `/api/ai-task` spawns
+    a detached headless `claude` run per commitment ("AI kerjain"), per failing or
+    reauth job ("AI solve"), or across the whole commitments ledger ("AI verifikasi
+    semua"); every run only ever drafts to `journal/ai_drafts/`, never sends, and status
+    pills poll through to a result link that survives a page reload.
+- **Token usage tracker tab.** The `token-tracker` skill incrementally parses Claude
+  Code transcripts (roughly 1000 files across 500+ MB in about 1 second full, tens of
+  milliseconds incremental), dedupes by `message.id` since naive row-summing overcounts
+  by 2 to 3x, classifies by task type (command, subagent, workflow-agent, `ai-<kind>`,
+  interactive), and prices from the bundled `claude-api` skill reference. Surfaced on the
+  System tab as average tokens and cost per task type.
+- **Cron repair alongside the redesign**: `maintenance.sh` execute bit and `/bin/bash`
+  invocation fixed, moved to 13:00 WIB with a heartbeat health ratio; premeeting,
+  outcomes, harness-health, and commitments crons rescheduled inside the 12:30 to 22:00
+  WIB machine-on window; Vexa empty-transcript runs reclassified as
+  `skipped_not_admitted` with an hourly idle heartbeat, which killed a class of false
+  silent-cron alerts.
+- **8 new PM components** (ledgers, watchdog, stakeholder pages, cards, health checks)
+  landed the same day as the redesign, feeding the new dashboard tabs directly.
+
+## 2026-07-09
+
+### Added
+- **Vexa bot health strip** on the Meetings tab: `/api/vexa-health` live-probes the
+  container, the API on port 8056, the storage backend, and whisper on port 8083, plus
+  last cron and last meeting, cached 15 seconds. An auto-refreshing ONLINE / DEGRADED /
+  DOWN strip surfaces the storage-backend failure mode that used to produce silently
+  empty transcripts.
+- A MinIO chip was added to the same strip once Vexa moved to a real MinIO object store
+  for persisting browser-session userdata across redeploys; MinIO health now factors
+  into the overall verdict.
 
 ## 2026-07-07
 
@@ -141,8 +232,70 @@ snapshot with all credentials, tokens, real client names, and personal data remo
 - Connector skills for Google Workspace (Drive, Docs, Calendar, Gmail), Slack, Fathom, Figma,
   Mixpanel, Metabase, Jira, and ClickUp, plus the multi-agent harness (commands, agents, hooks).
 
+## 2026-02-22 to 2026-07-05 (backfilled)
+
+The dashboard and the multi-model cost layer both trace back further than the public
+template's fresh history. Grouped by theme rather than by commit:
+
+### The dashboard's origin
+- **2026-02-22**: the dashboard was born as a local web app alongside the daily
+  briefing, with a calendar display and a project file browser behind a content modal.
+- **2026-04-13**: Google Drive file retrieval wired into the dashboard sync path, plus a
+  round of UI updates.
+- **2026-04-30**: seller-portal upload tracking surfaced as status and progress
+  indicators in the UI.
+- **2026-07-05**: Portfolio tab Phase 2 rollout. Four Work teams live with
+  workflow-verified data (Marketplace, Platform, and B2C initiatives seeded from Jira
+  epics plus harvest, 25 initiatives across ExampleClient and ExampleClient), 43 tickets tagged
+  with their initiative, 27 corrections applied from a 4-agent adversarial verify pass,
+  and the legacy "Select Data" dropdown removed now that the tab reads live data by
+  default.
+
+### Multi-model cost telemetry and the agy-bridge
+- **2026-06-24**: `agy-bridge` introduced as a non-Claude co-processor. Harvest, critic,
+  and research work can route to GLM 5.2 or to Gemini/GPT-OSS through the `agy` CLI,
+  each call ending in a Claude fallback so quality never silently drops. The main
+  session always stays on Claude. Shipped with real cost telemetry from the start: per
+  call tokens, latency, and per-Mtok cost for every model including subscription
+  backends, a Claude counterfactual for comparison, a capability matrix, time-of-day
+  routing tuned to the verified GLM peak window, and a "Cost / Savings" dashboard tab
+  backed by `/api/agy-cost`.
+- **2026-06-25**: `agy-bridge` gained a `draft` capability (GLM 5.2 with a Sonnet
+  fallback), a Router doctrine for the main loop, and heartbeat observability writing
+  to `dashboard-data/agent_heartbeat.jsonl` and a new Routines dashboard tab.
+
+### Dashboard hardening and live data
+- **2026-06-25**: switched from a single-threaded `HTTPServer` to `ThreadingHTTPServer`
+  with daemon threads, since one slow or keep-alive connection was freezing every tab
+  including Cost/Savings. Added a curated Active Projects tab reading
+  `journal/active_projects.md` directly instead of scanning the whole `Clients/` tree,
+  and a header data-freshness clock replacing a single ambiguous "Updated" label.
+  Calendar tab wired to the real Work calendar merged with personal events, each event
+  tagged by account; Insights, Slack, and Changes tabs repointed from static snapshots
+  to live sources (`fathom_registry.json`, the latest daily-update harvest, and `git
+  log` respectively).
+
+### Activity OS: the Work tracker
+A same-day cluster of changes on 2026-06-26 that turned a static ticket list into a
+working triage surface:
+- A GLM toggle and a ticket Tracker plus Follow-ups view, both reading from JSON state.
+- Inline edit of status, priority, and note directly in the Tracker, no modal.
+- A required comment or reason on every change, giving each ticket a per-change history.
+- Follow-ups gained a clickable detail modal; Insights gained a summary header and
+  GLM-generated takeaways condensed from Fathom meeting summaries.
+- Tracker and Follow-ups merged into a single Work view; a Today focal view was added
+  on top, along with a direct Meeting-to-Ticket action.
+- Click-to-cycle priority, a Cmd+K command palette, and a waiting-days badge on stale
+  items.
+- Work reshaped as a filterable list with a project filter and a keyboard-driven Triage
+  mode.
+- You and Work items got distinct colors throughout, and a Routines tab proof of
+  concept showed each cron job's intended schedule against its last actual run.
+
 ---
 
-*How releases are cut: the maintainer runs the sync pipeline, which copies a whitelist of
-skills and scaffolding, scrubs every text file for personal data, and fails the publish if any
-leak pattern survives. Your own clone stays entirely local; nothing you add is sent anywhere.*
+*How releases are cut: edit this file, `CHANGELOG.md`, in the private working repo as
+part of the change it describes. The sync pipeline then carries it verbatim to the
+public mirror the same way it carries every other root file, scrubbed for personal
+data. There is no separate release step; this file is the source of truth for both
+repos.*
