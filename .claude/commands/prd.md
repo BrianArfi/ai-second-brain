@@ -25,6 +25,21 @@ PRD workflow (Work):
    Then follow the 4-state pipeline in `.agent/skills/prd-pipeline/SKILL.md` (Harvest → Draft → Crucible ≥9.0/10 → Tickets). Delegate State 1 (Harvest) to the `harvester` subagent to keep this context lean. For light edits, draft directly. Template reference: `templates/prd_work.md`.
 4. Draft in ENGLISH as a markdown artifact for the owner to review. No em-dashes. Follow the authoring rules at the top of `templates/prd_work.md`: **spec content goes in a TABLE, parallel items go in real bullets, a connected argument goes in one paragraph.** Never write bare consecutive sentence-lines: markdown renders those as one wall-of-text paragraph. "Lists one item per line" means every BULLET gets a line, NOT every sentence. Blank line before every table and every list.
 4b. **MCP companion gate (standing rule, 17 Jul 2026).** If the product exposes an API or ships an SDK, the PRD MUST include the "MCP Companion" requirement block from the template: every API/SDK capability ships a matching MCP tool with the same capability, auth, and tenant scoping, versioned and documented in the same release. Capability parity is a release gate, not a later phase. If the product exposes no API and no SDK, drop the block. Do NOT present an API/SDK PRD without it.
+4c. **Provenance gate (standing rule, 20 Jul 2026). A PRD with no stated provenance does not pass.** Before the PRD is presented to the owner or published to Drive, it MUST declare where its requirements came from. Two acceptable states, no third:
+
+   - **Sourced.** The PRD cites at least one real, checkable source: a Fathom recording URL or recording ID, a dated meeting with its MOM path, or a named decision with the person who made it and the date. "Discussed with the team" is not a source. A source that cannot be opened is not a source.
+   - **NOT AUTHORITATIVE.** The PRD carries a `Provenance: NOT AUTHORITATIVE` row in the header table and a banner line directly under the title reading: `NOT AUTHORITATIVE. Unsourced draft. Do not convert to tickets or sprint scope without a cited source.`
+
+   Requirement-level rule, not document-level: a PRD can be sourced overall and still contain requirements nobody asked for. Every requirement written as committed scope carries its own source reference. Any requirement without one is either cut before presenting or moved to Open Questions and labelled as a proposal.
+
+   Enforcement points:
+
+   - The `draft-reviewer` subagent at step 5 flags unsourced committed requirements as blockers.
+   - Do NOT run `scripts/publish_prd.sh` on a PRD in neither state. Fix the source document first.
+   - Do NOT run `register_prd.py` at step 7 for a NOT AUTHORITATIVE PRD. Unsourced drafts stay out of the Master Product List, because listing is what turns them into scope.
+
+   Why this exists: ABC-123 biometric point protection reached a live sprint as a story generated from an unsourced PRD, and its owner disowned it on the record on 20 Jul 2026. The same pipeline also produced false positives in the other direction. A CMS audit-trail story was flagged as invented and then found legitimate, because Work does have a compliance owner. The lesson is the same both ways: an unsourced document must not silently drive scope, and a flag against one must be checked against a real source before anyone acts on it.
+
 5. Before presenting: run `python3 scripts/readability_gate.py --source <path>` (blocks walls of text, missing blank lines, em-dashes), then spawn the `draft-reviewer` subagent (type "PRD"). Fix issues in the SOURCE, then present.
 6. After the owner approves, publish with the one command that does convert + diagram embed + format pass + share + restrict-last + verify, in the only order that works:
    `bash scripts/publish_prd.sh --file <path> --title "PRD: ..." [--share Teammate@examplevendor.com]`

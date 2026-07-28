@@ -19,11 +19,13 @@ These are the canonical files. When in doubt, these are what get updated:
 |:---|:---|:---|
 | `Dashboard.md` | High-level project status, daily briefing, calendar | Every interaction |
 | `journal/todo.md` | the owner's personal task list | Every interaction |
-| `journal/master_followup_tracker.md` | **Tasks OTHER PEOPLE owe the owner** + the owner's own priorities | Every interaction |
+| `journal/state/commitments.json` (via `commitment_ledger.py`) | **Tasks the owner owes others** | Every interaction |
+| `journal/state/waiting_on.json` (via `waiting_watchdog.py`) | **Tasks OTHER PEOPLE owe the owner** | Every interaction |
+| `journal/master_followup_tracker.md` | GENERATED VIEW over the two ledgers above (`render_followup_tracker.py`). Never write to this file directly | Auto-refreshed by the daily runner |
 | `Clients/[Client]/[Product]/backlog.md` | Engineering/product-level backlogs | When PRDs or specs change |
 
 > [!IMPORTANT]
-> **The Master Follow-up Tracker is as important as the Dashboard.** It is not optional. Every scan of Slack, Fathom, or Google Docs MUST check for items that belong there. **Items from YourManager/Management are automatically P0.**
+> **The two PM ledgers are as important as the Dashboard.** They are not optional. Every scan of Slack, Fathom, or Google Docs MUST check for items that belong there. **Items from YourManager/Management are automatically P0.** The Master Follow-up Tracker markdown is a rendered view of these ledgers - updating it means running `commitment_ledger.py` / `waiting_watchdog.py`, never editing the markdown.
 
 ---
 
@@ -65,10 +67,9 @@ For *every* significant interaction, run through **all six checks** below. Skip 
 - **Trigger**: Any actionable item where the owner is the owner.
 - **Targets**: 
     - `journal/todo.md` (personal/high-level)
-    - `journal/master_followup_tracker.md` -> **Immediate Priorities (Self)** section
+    - `journal/state/commitments.json` via `commitment_ledger.py add --text "..." --to "<recipient if any>" --due <date>`
     - `Clients/[Client]/[Product]/backlog.md` (engineering/product tasks)
 - **Format in todo.md**: `- [ ] [TAG] **[Owner]** Task description <!-- Priority -->`
-- **Format in master tracker**: Table row with `Task | Category | Due Date | Status | Notes`
 
 #### C. External Follow-up Extraction (CRITICAL)
 
@@ -85,18 +86,18 @@ For *every* significant interaction, run through **all six checks** below. Skip 
     6. **Workload imbalance**: Mention of Teammate being busy vs Teammate being idle -> Flag for re-balancing.
     7. **Questions asked but not answered**: "Can you check if..." -> External follow-up.
     8. **Recurring check-ins**: "Let's revisit this next week" -> External follow-up with date.
-- **Target**: `journal/master_followup_tracker.md` -> **External Follow-ups (Delegated)** section
-- **Required fields**:
+- **Target**: `journal/state/waiting_on.json` via `waiting_watchdog.py add --owner "<name>" --what "<what's owed>" --sla-hours <n> [--source <link>]`
+- **Required fields** (map onto the CLI flags):
 
     | Field | Rule |
     |:---|:---|
-    | Task | Clear, actionable description of what's owed |
-    | Owner | The person who must deliver (never the owner) |
-    | Follow-up Date | When the owner should check in. If no date given, default to **3 business days from now** |
-    | Status | `PENDING`, `OVERDUE`, `IN PROGRESS`, `DONE`, `BLOCKED` |
-    | Context / Link | Link to the Slack thread, Fathom recording, or GDoc where this was discussed |
+    | `--what` | Clear, actionable description of what's owed |
+    | `--owner` | The person who must deliver (never the owner) |
+    | `--sla-hours` | When the owner should escalate. If no date given, default to **72h (3 business days)** |
+    | `--source` | Link to the Slack thread, Fathom recording, or GDoc where this was discussed |
+    | `--escalate-to` / `--initiative` | Optional: who to escalate to, or which portfolio initiative this blocks |
 
-- **Staleness Rule**: If a follow-up date has passed and the item is still `PENDING`, automatically change status to `🔴 OVERDUE` during the next scan.
+- **Staleness Rule**: Handled automatically - `waiting_watchdog.py report` computes breach status from `since` + `sla_hours` on every run. No manual status field to secondary.
 
 #### D. Dashboard & Tracker Sync (ALWAYS)
 - **Trigger**: Did the user complete a task? Upload a PRD? Mention a status change? Receive a decision?
@@ -108,7 +109,7 @@ For *every* significant interaction, run through **all six checks** below. Skip 
 
 #### E. Morning Briefing (Start of Day or `/daily-update`)
 - **Action**: Synthesize today's focus from all sources:
-    1. **Overdue External Items**: Scan `master_followup_tracker.md` for items past their follow-up date. Surface these FIRST.
+    1. **Overdue External Items**: `waiting_watchdog.py report` - breached items sort to the top already. Surface these FIRST.
     2. **Today's Due Items**: Self-tasks and external items due today.
     3. **Calendar Conflicts**: Flag back-to-back meetings or prep needed.
     4. **Top 3 Priorities**: Ranked by: (a) Overdue, (b) Due today, (c) P0 strategic impact, (d) Blocking others.
@@ -130,7 +131,7 @@ For *every* significant interaction, run through **all six checks** below. Skip 
     1. Scan file changes (created, modified, deleted) in last 24h.
     2. Scan Slack channels for new messages and action items.
     3. Scan Fathom for new meeting recordings and extract action items.
-    4. **Scan `master_followup_tracker.md` for overdue items** - update statuses.
+    4. **Run `waiting_watchdog.py report`** for overdue items - status is computed, not stored, so there is nothing to update by hand.
     5. Update Dashboard with synthesized summary.
     6. Report to user at HIGH LEVEL - what changed, what's overdue, what needs attention.
 
@@ -139,25 +140,25 @@ For *every* significant interaction, run through **all six checks** below. Skip 
 ## Common Scenarios
 
 ### Scenario 1: Meeting with Gaith (Fathom transcript processed)
-1. **Extract Self-Tasks**: "the owner to share the tracker" -> `todo.md` + master tracker (Self)
-2. **Extract External Tasks**: "Gaith to reframe roadmap items" -> master tracker (External), follow-up date = discussed date or +3 days
+1. **Extract Self-Tasks**: "the owner to share the tracker" -> `todo.md` + `commitment_ledger.py add`
+2. **Extract External Tasks**: "Gaith to reframe roadmap items" -> `waiting_watchdog.py add --owner "Gaith Teammate" --what "..." --sla-hours 72`
 3. **Dashboard**: Update Work project status, add to Daily Change Summary
 4. **File**: Save meeting summary to `Clients/Work/meeting-notes/`
 
 ### Scenario 2: Slack scan reveals ExampleVendor committed to a deliverable
-1. **External Follow-up**: Add "Webhook documentation" to master tracker, owner = ExampleVendor, follow-up = committed date
+1. **External Follow-up**: `waiting_watchdog.py add --owner "ExampleVendor" --what "Webhook documentation" --sla-hours <n> --source <thread link>`
 2. **Dashboard**: Note dependency in relevant project section
 3. **No self-task needed** unless the owner has a related action
 
 ### Scenario 3: Task completed by the owner
-1. **Mark done** in `todo.md`, `master_followup_tracker.md` (Self section), and `Dashboard.md`
-2. **Cascade check**: Did this unblock an external follow-up? Update that entry too.
+1. **Mark done** in `todo.md` and `Dashboard.md`; close the ledger item with `commitment_ledger.py close <COM-id> --note "<evidence>"`
+2. **Cascade check**: Did this unblock an external follow-up? Update that entry too (`waiting_watchdog.py close` or `add` a new self-task).
 3. **Invoke Project Tracking Update skill** for the full "Triple-Check" protocol
 
 ### Scenario 4: Daily update reveals overdue external items
-1. **Surface prominently** in Advisor's Note: "🔴 2 items are OVERDUE"
-2. **Suggest action**: "Consider Slack messaging Gaith about the roadmap reframe (was due May 1)"
-3. **Update status** in master tracker from `PENDING` to `🔴 OVERDUE`
+1. **Surface prominently** in Advisor's Note: "🔴 2 items are OVERDUE" (straight from `waiting_watchdog.py report`)
+2. **Suggest action**: "Consider Slack messaging Gaith about the roadmap reframe (breached 2d)"
+3. **No status secondary needed** - the report already shows the breach; escalate or close via the CLI once handled
 
 ---
 
