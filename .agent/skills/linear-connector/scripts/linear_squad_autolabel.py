@@ -43,7 +43,10 @@ BOARD_SQUAD = {"ABC": "Travel Shop", "ABC": "Example App", "ABC": "Example App",
                "ABC": "Example App", "ML": "LiveOps", "ABC": "ExampleClient Suite",
                "RP": "ExampleClient and Rewards", "SP": "ExamplePlatform"}
 SP_SKIP = re.compile(r"\b(LMS|Spotlight|SACO|Offer-to-Product)\b", re.I)
-PRODUCT_TO_SQUAD = {"DevOps": "DevOps Squad"}
+PRODUCT_TO_SQUAD = {"DevOps": "DevOps Squad",
+                    # 17 Nov 2026: Product label split into two products, one squad
+                    "ExampleClient": "ExampleClient and Rewards",
+                    "Rewards Portal": "ExampleClient and Rewards"}
 
 LABELS_Q = """query($after:String){issueLabels(first:100,after:$after){
  nodes{id name team{key} parent{name} retiredAt} pageInfo{hasNextPage endCursor}}}"""
