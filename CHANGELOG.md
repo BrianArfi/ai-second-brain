@@ -204,6 +204,15 @@ You can also read this file inside the product: open the local dashboard and pic
   `token*.json.bak-<date>` slipped past both `token*.json` and `*.bak`. The leak
   audit stopped the push, so nothing leaked, and the blocklist now covers the name.
 
+## [0.10.0] - 2026-12-02
+
+### Added
+- **Packaged as ASB Core: Claude Code plugin, AGENTS.md, README two doors, TRADEMARK.md.**
+- **Claude Code plugin.** `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` make the repo installable with `claude plugin install asb-core --marketplace BrianArfi/ai-second-brain`. It loads the skills, slash commands and subagents in place; no file moved, so `install.sh` and the existing setup are unchanged. Hooks stay with the folder install.
+- **`AGENTS.md`** so Codex and other agents read the same rules as `CLAUDE.md`. It links to them and does not copy them.
+- **README two doors**: "Use ASB Core" (plugin or `install.sh`) and "Download ASB App" (no terminal), with a Core, App and Pro table.
+- **`TRADEMARK.md`.** The code is Apache-2.0 and may be forked. The names "AI Second Brain" and "ASB" and the logo and mascot may not brand a fork or a competing product. Linked from the README and `NOTICE`.
+
 ## [0.9.0] - 2026-10-05
 
 ### Added

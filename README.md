@@ -4,13 +4,53 @@
 
 Your morning plan, meeting minutes, weekly report and every reply you owe, drafted from your own calendar, Slack, email and meetings. Nothing goes out until you approve it.
 
-For PMs, team leads and founders whose week runs on meetings, Slack and Google Docs. Free and open source. You need a terminal once, to install it.
+For PMs, team leads and founders whose week runs on meetings, Slack and Google Docs. Free and open source. This repository is **ASB Core**, the open harness. You need a terminal once, to install it. Prefer no terminal at all? Use the [ASB App](#two-doors).
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-[![Version 0.8.1](https://img.shields.io/badge/version-0.8.1-green.svg)](CHANGELOG.md)
+[![Version 0.10.0](https://img.shields.io/badge/version-0.10.0-green.svg)](CHANGELOG.md)
 [![Made for Claude Code](https://img.shields.io/badge/made%20for-Claude%20Code-orange.svg)](#requirements)
 
 ![Animated: "Your morning, already sorted." The prompt "Write up this morning's meeting." types itself. The local dashboard's Today view slides in with sample data: 2 overdue, 2 due today, 4 commitments due, and a morning briefing of the three things that matter today. Then the meeting note it filed drops in front: one decision and three action items, two with an owner and a day, the third flagged "Owner unclear". Last line: "Nothing is sent until you approve it."](docs/hero.gif)
+
+## Two doors
+
+**Use ASB Core (needs a terminal once).** The open-source harness in this repository. Everything runs inside your own agent, Claude Code or Codex, on your own machine.
+
+```bash
+claude plugin install asb-core --marketplace BrianArfi/ai-second-brain
+```
+
+That installs the skills, slash commands and subagents as the `asb-core` plugin (needs Claude Code 2.1.275 or later; the commands then show up as `/asb-core:daily-update` and so on). The dashboard, the hooks, the helper scripts and the journal live in the folder, not in the plugin. For the full workspace, use the install path below:
+
+```bash
+git clone https://github.com/BrianArfi/ai-second-brain.git
+cd ai-second-brain && bash install.sh
+claude
+```
+
+Using Codex? [`AGENTS.md`](AGENTS.md) points it at the same rules.
+
+**Download ASB App (no terminal).** The desktop app, with a screen, a phone app and sync, and nothing to install by hand: [agentic-pm.ai](https://agentic-pm.ai/).
+
+### Core, App and Pro
+
+The line is simple. What runs inside your own agent is Core. What needs a screen, a phone, a server or sync is the App. Core is not held back to push you toward the App.
+
+| | ASB Core (this repo) | ASB App |
+| :--- | :--- | :--- |
+| Price | Free, Apache-2.0 | Free, plus Pro |
+| Skills, slash commands, subagents, rules | Yes | Yes |
+| Sweep engine, templates, ledgers | Yes | Yes |
+| Local dashboard (`localhost:3737`) | Yes | Yes |
+| Meeting recorder (`meetbot`) | Yes | Yes |
+| Install without a terminal | | Yes |
+| Talk mode | | Pro |
+| Agent Office | | Pro |
+| Phone app and sync | | Pro |
+| Approval cards UI | | Pro |
+| Smart routing | | Pro |
+
+ASB Pro unlocks the App features marked Pro. It has a 14-day trial, then $19 a month, or $90 a year. The first 100 founding members pay $9 a month, for as long as they stay. See [agentic-pm.ai](https://agentic-pm.ai/) for what the Free plan includes and the live prices.
 
 ## Sound familiar?
 
@@ -36,7 +76,7 @@ None of this is hard. It's the same admin every week, rebuilt by hand. And build
 **Not for you if:**
 
 - You want an assistant that sends messages on its own. This one is built to stop and wait for your yes.
-- You want a hosted app with nothing to install. This is a folder on your machine that runs in Claude Code.
+- You want an app with nothing to install by hand. This repository is a folder that runs in your own agent. The [ASB App](https://agentic-pm.ai/) is the no-terminal door.
 - You need one shared system for a whole team. It is one person's workspace, on one computer.
 - You do not have Claude Code. It needs a paid Claude plan.
 - Your week has few meetings and few recurring documents. There is not much here for it to take off your plate.
@@ -187,12 +227,12 @@ Releases are tagged `vX.Y.Z`. What counts as breaking, and what a release means 
 
 ## Changelog
 
-The full history is in [CHANGELOG.md](CHANGELOG.md), and the dashboard shows it in the **What's new** tab. **Latest: [0.8.1] - 2026-10-01**: the README leads with what the template does for you, `/daily-update` reads your timezone from `CLAUDE.md`, and domain sharing reads `WORK_DOMAIN` from your environment.
+The full history is in [CHANGELOG.md](CHANGELOG.md), and the dashboard shows it in the **What's new** tab. **Latest: [0.10.0] - 2026-12-02**: packaged as ASB Core, with a Claude Code plugin, `AGENTS.md` for Codex, the two doors above, and `TRADEMARK.md`.
 
 ## License
 
 [Apache-2.0](LICENSE). Use it, fork it, sell what you build with it.
 
-The name "AI Second Brain", the AI Circle name, and the artwork are not part of that grant. Give your fork its own name. See [`NOTICE`](NOTICE).
+The name "AI Second Brain", "ASB", the AI Circle name, and the logo, mascot and artwork are not part of that grant. Give your fork its own name. See [`TRADEMARK.md`](TRADEMARK.md) and [`NOTICE`](NOTICE).
 
 More AI skills: [BrianArfi.com/skills](https://BrianArfi.com/skills)
