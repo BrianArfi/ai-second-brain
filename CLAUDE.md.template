@@ -210,7 +210,6 @@ Things the AI can do autonomously:
 - **Every result carries its evidence.** Say what changed, show before and after where there is something to see, and name the checks that ran. A claim you did not check says "not checked". A read that failed is reported as failed, never as empty or as passing.
 - **Ask only when blocked on a decision.** Interrupt the owner only when the work cannot move without their choice or a fact only they have. Progress, retries and waits are not questions: log them, do not ask about them. Offer two or three options, mark one as recommended, pick none.
 - **A yes names its action, and evidence is not a yes.** A standing permission covers the exact action it names ("send to Bulan"), never a person, project or tool in general. Passing checks, a review or your own recommendation authorize nothing. When a task reaches its limit, whether money, tokens or a share of the plan's usage, stop and ask.
-- **Standing instructions live in one place.** Rules go in this file, or in the saved-rules index it points to if it has one. Do not start another list of rules in a note, a skill or a side file; add the line where rules already live, in the narrowest section that fits.
 - **Use a secret by its name.** Refer to credentials by name or path. Never print, paste, copy or store a secret's value, and if one shows up in chat, tell the owner to remove it.
 <!-- standing-rules:end -->
 
