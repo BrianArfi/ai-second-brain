@@ -2,8 +2,7 @@
   "name": "ai-second-brain",
   "description": "ASB Core, the open-source AI Second Brain harness for PMs, team leads and founders.",
   "owner": {
-    "name": "Teammate",
-    "url": "https://example.com"
+    "name": "ASB Core maintainers"
   },
   "plugins": [
     {
