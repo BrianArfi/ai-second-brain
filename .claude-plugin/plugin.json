@@ -1,0 +1,32 @@
+{
+  "name": "asb-core",
+  "displayName": "ASB Core",
+  "version": "0.10.0",
+  "description": "Your PM admin, done before you open Slack. Morning plan, meeting minutes, weekly report and every reply you owe, drafted from your own calendar, Slack, email and meetings. Nothing goes out until you approve it.",
+  "author": {
+    "name": "ASB Core maintainers"
+  },
+  "homepage": "https://github.com/BrianArfi/ai-second-brain",
+  "repository": "https://github.com/BrianArfi/ai-second-brain",
+  "license": "Apache-2.0",
+  "keywords": [
+    "product-management",
+    "second-brain",
+    "meeting-minutes",
+    "weekly-report",
+    "follow-ups",
+    "agent-harness"
+  ],
+  "skills": [
+    "./.agent/skills/"
+  ],
+  "commands": "./.claude/commands/",
+  "agents": [
+    "./.claude/agents/draft-reviewer.md",
+    "./.claude/agents/draft.md",
+    "./.claude/agents/harvester.md",
+    "./.claude/agents/hyperplan-critic.md",
+    "./.claude/agents/meeting-harvester.md",
+    "./.claude/agents/report-auditor.md"
+  ]
+}
