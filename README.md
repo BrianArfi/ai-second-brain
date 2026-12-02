@@ -47,8 +47,7 @@ The line is simple. What runs inside your own agent is Core. What needs a screen
 | Talk mode | | Pro |
 | Agent Office | | Pro |
 | Phone app and sync | | Pro |
-| Approval cards UI | | Pro |
-| Smart routing | | Pro |
+| Approval cards UI | | Free |
 
 ASB Pro unlocks the App features marked Pro. It has a 14-day trial, then $19 a month, or $90 a year. The first 100 founding members pay $9 a month, for as long as they stay. See [agentic-pm.ai](https://agentic-pm.ai/) for what the Free plan includes and the live prices.
 
