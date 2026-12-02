@@ -1,0 +1,14 @@
+{
+  "name": "ai-second-brain",
+  "description": "ASB Core, the open-source AI Second Brain harness for PMs, team leads and founders.",
+  "owner": {
+    "name": "ASB Core maintainers"
+  },
+  "plugins": [
+    {
+      "name": "asb-core",
+      "source": "./",
+      "description": "Skills, slash commands and subagents for the weekly PM admin: morning plan, meeting minutes, weekly report, follow-ups. Nothing is sent until you approve it."
+    }
+  ]
+}
