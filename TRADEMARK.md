@@ -4,7 +4,7 @@ The code in this repository is licensed under [Apache-2.0](LICENSE). You may use
 
 ## What is not part of the license
 
-These belong to the author, Brian Arfi Faridhi:
+These belong to the author (see [`NOTICE`](NOTICE)):
 
 - The name **AI Second Brain**.
 - The name **ASB**, including "ASB Core", "ASB App" and "ASB Pro".
