@@ -1,0 +1,115 @@
+/* Artifact design system v2 (17 Dec 2026).
+   Inline this whole file into the <style> of every artifact, then add page-specific rules after it.
+   Goals: calm to read for 20 minutes, works in light, dark and a screen share, no external assets.
+   Chart colours follow the dataviz skill reference palette (validated); status colours never carry meaning alone. */
+
+:root{
+  /* surfaces and ink: warm off-white, never pure black on pure white */
+  --bg:#f7f6f3; --panel:#ffffff; --panel-2:#fbfaf8; --ink:#1f2328; --ink-2:#3d434c; --muted:#646b76;
+  --line:#e7e4de; --line-2:#efece7; --shadow:0 1px 2px rgba(31,35,40,.04),0 4px 14px rgba(31,35,40,.04);
+  --accent:#2a6fd6; --accent-ink:#1d5bb8; --accent-soft:#eaf1fc;
+  /* chart series: dataviz reference palette, light steps */
+  --s1:#257de0; --s2:#f47230; --s3:#00b894; --s4:#f2a600; --track:#ebe8e3;
+  /* status: icon + label always travel with the colour */
+  --good:#0a8a1f; --good-soft:#e6f4e8; --warn:#9a6700; --warn-soft:#fdf3dc; --crit:#c63637; --crit-soft:#fbeaea;
+  /* type */
+  --sans:"Segoe UI Variable Text","Segoe UI Variable","SF Pro Text",-apple-system,BlinkMacSystemFont,Inter,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --display:"Segoe UI Variable Display","SF Pro Display",-apple-system,BlinkMacSystemFont,Inter,"Segoe UI",Roboto,Arial,sans-serif;
+  --mono:ui-monospace,"Cascadia Mono","SF Mono",Menlo,Consolas,monospace;
+  --radius:14px; --radius-s:9px;
+  --ease:cubic-bezier(0.23,1,0.32,1);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){
+  --bg:#121417; --panel:#1a1d21; --panel-2:#16191c; --ink:#e7e9ec; --ink-2:#c9cdd3; --muted:#9aa1ab;
+  --line:#2a2e34; --line-2:#22262b; --shadow:0 1px 2px rgba(0,0,0,.3);
+  --accent:#6aa1f5; --accent-ink:#8db6f7; --accent-soft:#1a2638;
+  --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --track:#2c3036;
+  --good:#3ccf5a; --good-soft:#132a18; --warn:#e8b23a; --warn-soft:#2b2412; --crit:#f07c7d; --crit-soft:#2e1818;
+}}
+:root[data-theme=dark]{
+  --bg:#121417; --panel:#1a1d21; --panel-2:#16191c; --ink:#e7e9ec; --ink-2:#c9cdd3; --muted:#9aa1ab;
+  --line:#2a2e34; --line-2:#22262b; --shadow:0 1px 2px rgba(0,0,0,.3);
+  --accent:#6aa1f5; --accent-ink:#8db6f7; --accent-soft:#1a2638;
+  --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --track:#2c3036;
+  --good:#3ccf5a; --good-soft:#132a18; --warn:#e8b23a; --warn-soft:#2b2412; --crit:#f07c7d; --crit-soft:#2e1818;
+}
+
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-rendering:optimizeLegibility}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.65 var(--sans);
+  -webkit-font-smoothing:antialiased;font-feature-settings:"kern","liga","tnum" 0}
+.wrap{max-width:1040px;margin:0 auto;padding:0 28px 120px}
+p,li{max-width:70ch}
+a{color:var(--accent-ink);text-underline-offset:3px;text-decoration-thickness:1px}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+strong,b{font-weight:620}
+code{font:.86em var(--mono);background:var(--accent-soft);padding:2px 6px;border-radius:5px}
+
+/* header */
+header.hero{padding:72px 0 36px}
+.eyebrow{font:600 12.5px/1.4 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 16px}
+h1{font:680 clamp(30px,4.6vw,46px)/1.12 var(--display);letter-spacing:-.022em;margin:0 0 18px;max-width:30ch;text-wrap:balance}
+.lede{font-size:clamp(17.5px,2.1vw,20px);line-height:1.6;color:var(--ink-2);margin:0;max-width:62ch}
+.meta{margin-top:22px;font-size:13.5px;color:var(--muted)}
+
+/* nav */
+nav.toc{position:sticky;top:0;z-index:20;display:flex;gap:4px;align-items:center;overflow-x:auto;white-space:nowrap;
+  margin:0 -28px 48px;padding:10px 28px;background:color-mix(in srgb,var(--bg) 88%,transparent);
+  backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid var(--line);scrollbar-width:none}
+nav.toc a{font:550 13.5px var(--sans);color:var(--muted);text-decoration:none;padding:6px 12px;border-radius:8px;transition:background-color 150ms ease,color 150ms ease}
+nav.toc a:hover{color:var(--ink);background:var(--line-2)}
+nav.toc button{margin-left:auto;font:550 12.5px var(--sans);color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:5px 10px;cursor:pointer}
+
+/* sections */
+section{margin:0 0 72px;scroll-margin-top:68px}
+h2{font:660 clamp(23px,3vw,29px)/1.25 var(--display);letter-spacing:-.015em;margin:0 0 8px;text-wrap:balance}
+h2 .num{display:inline-block;min-width:34px;font:600 14px var(--sans);color:var(--accent-ink);vertical-align:3px}
+h3{font:640 18px/1.35 var(--sans);margin:36px 0 8px}
+.sub{color:var(--muted);margin:0 0 24px;font-size:16px}
+.pill{display:inline-flex;align-items:center;gap:6px;font:600 12px var(--sans);letter-spacing:.04em;text-transform:uppercase;padding:4px 10px;border-radius:999px;margin-bottom:14px;background:var(--accent-soft);color:var(--accent-ink)}
+
+/* surfaces */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:22px 24px;margin:0 0 18px;box-shadow:var(--shadow)}
+.grid{display:grid;gap:16px}
+@media(min-width:720px){.grid.c2{grid-template-columns:1fr 1fr}.grid.c3{grid-template-columns:repeat(3,1fr)}.grid.c4{grid-template-columns:repeat(4,1fr)}}
+
+/* KPI tiles */
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;box-shadow:var(--shadow)}
+.kpi .l{font:600 12.5px var(--sans);letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.kpi .v{font:680 34px/1.15 var(--display);letter-spacing:-.02em;margin:6px 0 4px;font-variant-numeric:tabular-nums}
+.kpi .d{font-size:14px;color:var(--muted)}
+
+/* status tags: icon + word + colour */
+.tag{display:inline-flex;align-items:center;gap:5px;font:600 12px var(--sans);padding:3px 9px;border-radius:999px;white-space:nowrap}
+.t-good{background:var(--good-soft);color:var(--good)}.t-warn{background:var(--warn-soft);color:var(--warn)}.t-crit{background:var(--crit-soft);color:var(--crit)}
+
+/* callout */
+.note{background:var(--panel-2);border:1px solid var(--line);border-left:3px solid var(--warn);border-radius:var(--radius-s);padding:14px 18px;margin:8px 0 24px;color:var(--ink-2);font-size:15.5px}
+.note b{display:block;font:650 12.5px var(--sans);letter-spacing:.04em;text-transform:uppercase;color:var(--warn);margin-bottom:4px}
+
+/* tables */
+.tblwrap{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);margin:0 0 18px;box-shadow:var(--shadow)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{font:600 12.5px var(--sans);letter-spacing:.03em;color:var(--muted);text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);white-space:nowrap;background:var(--panel);position:sticky;top:0}
+td{padding:10px 14px;border-bottom:1px solid var(--line-2);vertical-align:baseline}
+tr:last-child td{border-bottom:0}
+tbody tr:hover td{background:var(--panel-2)}
+.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}th.n{text-align:right}
+.mono{font:13px var(--mono);color:var(--ink-2)}
+.scroll{max-height:480px;overflow:auto}
+input.q{width:100%;max-width:360px;font:15px var(--sans);padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);margin:0 0 12px}
+
+/* charts (inline SVG) */
+svg.chart{display:block;width:100%;height:auto;overflow:visible}
+.chart text{font-family:var(--sans);fill:var(--muted);font-size:12px}
+.chart .lbl{fill:var(--ink);font-weight:600}
+.chart .grid line{stroke:var(--line-2)}
+.chart .axis{stroke:var(--line)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13.5px;color:var(--muted);margin:10px 0 0}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font:500 13px var(--sans);padding:7px 10px;border-radius:8px;display:none;z-index:50;max-width:280px;box-shadow:var(--shadow)}
+
+footer{border-top:1px solid var(--line);padding-top:24px;color:var(--muted);font-size:14px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media print{nav.toc,#tip,input.q{display:none}body{background:#fff}.card,.kpi,.tblwrap{box-shadow:none}}
