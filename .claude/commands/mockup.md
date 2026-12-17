@@ -19,6 +19,7 @@ on the screen rather than quietly picking one.
 ## 2. Build it
 
 - **One file, fully self-contained.** No external CSS, font, script or image. Inline SVG for icons.
+- **Start from the shared design system.** Inline [`artifact-base.css`](../assets/artifact-base.css) first (colours, type, light and dark), then add your own rules after it.
 - **A device frame** when it is a phone journey, so the reader can tell app from web.
 - **Every screen reachable, no dead buttons.** A control that does nothing must look disabled.
 - **Presenter controls**, because this gets driven live: number keys jump to a flow, arrow keys

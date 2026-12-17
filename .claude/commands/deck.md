@@ -24,6 +24,7 @@ A deck for a team can carry the reasoning.
 ## 3. Build it
 
 - **One file, self-contained.** No external CSS, font, script or image.
+- **Start from the shared design system.** Inline [`artifact-base.css`](../assets/artifact-base.css) first (colours, type, light and dark), then add your own rules after it.
 - **16:9**, scaling to the viewport, readable from the back of a room. Body text no smaller than
   20px at 1280 wide.
 - **Keyboard driven**: arrows or space to advance, `Esc` for a grid overview, `F` for fullscreen.

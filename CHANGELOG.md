@@ -17,6 +17,8 @@ You can also read this file inside the product: open the local dashboard and pic
 
 ## [Unreleased]
 
+- **Artifacts look calmer and show before they tell (design v2).** New shared stylesheet `.claude/assets/artifact-base.css`: warm off-white page, softer ink, 17px body with 1.65 line height, system display font for headings, monospace only for codes, rounded cards with a light shadow, calmer tables, status tags with icon and word, chart colour tokens, light, dark and print. `/artifact` now says to inline it, lead every number with a visual, put decision cards near the top of action reports, and screenshot light and dark before handing over; `/deck` and `/mockup` start from the same file.
+
 - The Slack triage step of the morning update (`mention_ledger.py classify`) no longer stops on one unreadable line in its message digest, and it now reads the newest 400 messages, not the oldest 400.
 
 - The morning update no longer generates or enriches pre-meeting cards. The two scheduled jobs are removed and the health check no longer expects them. The skill code and the old cards stay in place.

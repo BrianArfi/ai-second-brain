@@ -16,15 +16,33 @@ memory of the conversation. Name the sources at the foot of the page so the read
 If the subject is a system, describe how it moves, not where the parts sit. A box diagram that
 only names components tells the reader nothing a list would not.
 
-## 2. One file, and it must survive being sent
+## 2. One file, in the house style
 
-- No external stylesheet, font, script, or image. Everything inline. Inline SVG for icons.
-- `:root` CSS custom properties for colour, with BOTH a `prefers-color-scheme: dark` block and a
-  `[data-theme]` attribute override, so it works in a dark room and in a screen share.
-- System font stack for prose, `ui-monospace` for labels and metadata.
-- Content column around `980px`, centred. Lead paragraph capped near `66ch`.
-- A sticky table of contents once the page has more than three sections.
-- Honour `prefers-reduced-motion`. Keyboard operable.
+Start from the shared design system: inline all of [`artifact-base.css`](../assets/artifact-base.css)
+into the page `<style>`, then add page rules after it. Do not copy colours or fonts from older
+artifacts; the base file is the source (design v2).
+
+- One file. No external stylesheet, font, script, or image. Everything inline. Inline SVG for icons and charts.
+- Easy on the eye: warm off-white page (`--bg`), white cards, ink `#1f2328` (never pure black on
+  pure white), body 17px with line height 1.65, prose capped at 70ch, content column 1040px.
+- Type: the system UI stack (`--sans`, `--display` for h1 and h2). Monospace only for codes and IDs,
+  never for labels, eyebrows or navigation.
+- Light, dark (`prefers-color-scheme`) and a `[data-theme]` override are all in the base file, so it
+  works in a dark room and in a screen share. Keep a Light / dark button.
+- Header: `.eyebrow`, an `<h1>` that states the finding (not the topic), a `.lede` with the so-what.
+  A sticky `nav.toc` once the page has more than three sections.
+- Show, then tell: every section that carries a number leads with a visual (KPI tile with a meter or
+  sparkline, bar, stacked bar, status lanes). Tables go below the visual for people who need the rows.
+- A report that asks for action puts decision cards near the top: title, one visual, recommendation,
+  why, owner, decide-by date, and the question for the room.
+- Status uses the `.t-good`, `.t-warn`, `.t-crit` tags, always with an icon and a word, never colour alone.
+- Chart colours are the `--s1` to `--s4` tokens; `--track` is the remainder in a meter or a
+  part-of-whole bar.
+- Honour `prefers-reduced-motion`. Keyboard operable (chart marks get `tabindex="0"` and a tooltip on
+  focus). Hover only changes colour, 150 ms `ease`.
+
+Look at it before you hand it over: render a light and a dark screenshot (headless Chrome
+`--screenshot`) and check for clipped labels and wrapping.
 
 ## 3. Verify it is actually self-contained
 
