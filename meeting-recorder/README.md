@@ -35,7 +35,7 @@ pernah otomatis jatuh ke CPU; `engine: "cpu"` hanya kalau diset manual.
 1. **Windows-side** (PowerShell, sekali):
    ```powershell
    pip install pyaudiowpatch
-   mkdir C:\Users\the owner\MeetingRecordings
+   mkdir C:\Users\you\MeetingRecordings
    ```
 2. Rekam (PowerShell): jalankan dengan Python Windows dari folder repo via WSL path:
    ```powershell

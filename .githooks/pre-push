@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# pre-push: the leak fence for this public repo.
+#
+# Runs `harness-tools audit` on the committed tree of every ref being pushed. A hit
+# stops the push. The check is generic (token shapes, emails, phone numbers, home
+# paths, runtime state file names) plus a PRIVATE denylist of names that lives
+# outside the repo. If that file exists it is used; if not, only the generic rules run.
+#
+# Setup once per clone:   git config core.hooksPath .githooks
+# Denylist location:      $HARNESS_AUDIT_DENYLIST, else ~/.config/harness-audit/denylist.txt
+# Binary:                 $HARNESS_TOOLS, else `harness-tools` on PATH, else built with
+#                         cargo from tools/harness-tools (shared target dir, no override).
+#
+# Git skips this hook with --no-verify. CI runs the generic audit as the second line.
+
+set -u
+
+root=$(git rev-parse --show-toplevel) || exit 1
+cd "$root" || exit 1
+
+# shellcheck disable=SC1091
+[ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
+
+deny="${HARNESS_AUDIT_DENYLIST:-${XDG_CONFIG_HOME:-$HOME/.config}/harness-audit/denylist.txt}"
+deny_args=()
+if [ -f "$deny" ]; then
+  deny_args=(--denylist "$deny")
+else
+  echo "pre-push: no private denylist at $deny, running the generic rules only." >&2
+fi
+
+run_audit() {
+  if [ -n "${HARNESS_TOOLS:-}" ] && [ -x "$HARNESS_TOOLS" ]; then
+    "$HARNESS_TOOLS" audit "$@"
+  elif command -v harness-tools >/dev/null 2>&1; then
+    harness-tools audit "$@"
+  elif command -v cargo >/dev/null 2>&1; then
+    cargo run --quiet --release --manifest-path tools/harness-tools/Cargo.toml -- audit "$@"
+  else
+    echo "pre-push: harness-tools and cargo are both missing, so the leak audit cannot run. Push blocked." >&2
+    return 2
+  fi
+}
+
+zero=0000000000000000000000000000000000000000
+status=0
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ -z "${local_sha:-}" ] && continue
+  [ "$local_sha" = "$zero" ] && continue # deleting a remote ref sends nothing
+  echo "pre-push: leak audit of $local_ref ($local_sha)" >&2
+  if ! run_audit --root "$root" --rev "$local_sha" ${deny_args[@]+"${deny_args[@]}"}; then
+    echo "pre-push: BLOCKED. $local_ref has leak findings (file:line: rule, listed above)." >&2
+    echo "pre-push: fix them in the commit, then push again. Denylist hits show a term number, not the term." >&2
+    status=1
+  fi
+done
+
+exit "$status"

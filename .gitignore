@@ -53,3 +53,38 @@ journal/todo_*.md
 # Runtime lock files. Process-local, meaningless in another checkout, and a
 # committed one makes flock behave unpredictably for whoever clones it.
 journal/state/.locks/
+
+# === RUNTIME STATE (never commit) ===
+# Files a running install writes: real ids, transcripts, cookies, machine paths.
+# The leak fence (tools/harness-tools, `harness-tools audit`) blocks the same paths on
+# push and in CI; this list stops `git add` from picking them up in the first place.
+# Where a connector ships a config.example.* beside its real config, only the real
+# one is ignored. Nothing below was tracked when it was added.
+.env*
+!.env.example
+!.env.sample
+!.env.template
+state.json
+filter.json
+teams.json
+team_requests_state.json
+models.local.json
+watcher_heartbeat.json
+vexa_state.json
+.agent/harness.json
+.agent/skills/*/config.json
+.agent/skills/achievements-tracker/LOCAL.md
+.agent/skills/sweep-engine/runs/
+.agent/skills/sweep-engine/eval/
+meeting-recorder/config.json
+meeting-recorder/scratch/
+meeting-recorder/vexa_token.env
+meetbot/target/
+meetbot/bin/
+meetbot/data/
+meetbot/config.toml
+meetbot/spike/results/
+dashboard/logs/
+
+# Rust build output if someone builds a tool outside the shared target dir.
+tools/harness-tools/target/

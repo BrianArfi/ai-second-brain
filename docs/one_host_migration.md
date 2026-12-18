@@ -9,7 +9,7 @@ CLAUDE.md says two things that do not match what runs:
 - WSL (`.`) is the automation host, and `origin/main` is the source of truth.
 - The Windows checkout is "retired, proxy-only".
 
-The ASB desktop app does not follow that. Its `workspace.json` and `ASB_WORKSPACE` both point at `C:\Users\the owner\.gemini\antigravity\scratch\product-second-brain`, so every app session writes there. The dry-run on 15 Oct 2026 found:
+The ASB desktop app does not follow that. Its `workspace.json` and `ASB_WORKSPACE` both point at `C:\Users\you\.gemini\antigravity\scratch\product-second-brain`, so every app session writes there. The dry-run on 15 Oct 2026 found:
 
 | Finding | Value |
 | :--- | :--- |

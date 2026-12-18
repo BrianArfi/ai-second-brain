@@ -6,7 +6,7 @@
 ## Kenapa
 
 App ASB menjalankan routine di workspace mana pun yang dia buka. Dia kebuka di
-`C:\Users\the owner\.gemini\antigravity\scratch\product-second-brain`, clone yang
+`C:\Users\you\.gemini\antigravity\scratch\product-second-brain`, clone yang
 sudah dipensiunkan 3 Agustus. Cron dan token ada di checkout WSL. Jadi router
 menulis file thread dan branch request ke WSL, app membacanya di Windows, dan
 tidak pernah ketemu. Itu sebabnya auto reply draft membuka sesi kosong: brief-nya
@@ -71,7 +71,7 @@ id-nya cocok dengan workspace aktif (`inActiveWorkspace` di `src/main.js`).
 Workspace baru dapat id baru, jadi 651 sesi yang ada akan hilang dari sidebar
 sampai kamu switch balik. Id dipertahankan, path diganti, riwayat ikut.
 
-Dikerjakan oleh `C:\Users\the owner\Desktop\Add-WSL-workspace.bat`, yang menolak
+Dikerjakan oleh `C:\Users\you\Desktop\Add-WSL-workspace.bat`, yang menolak
 jalan selama app masih terbuka dan membuat backup sebelum menulis.
 
 1. Tutup app sepenuhnya.

@@ -22,6 +22,27 @@ jobs:
       - name: Capability pack installer
         run: python3 tools/test_pack.py
 
+  leak-audit:
+    name: leak audit (harness-tools)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit tests
+        run: cargo test --manifest-path tools/harness-tools/Cargo.toml
+      - name: Audit tracked files
+        # Generic rules always run. If the repo secret HARNESS_AUDIT_DENYLIST exists
+        # (one term per line, see tools/harness-tools), its names are checked too.
+        # Fork pull requests do not get secrets and run the generic rules only.
+        env:
+          DENYLIST: ${{ secrets.HARNESS_AUDIT_DENYLIST }}
+        run: |
+          if [ -n "$DENYLIST" ]; then
+            printf '%s\n' "$DENYLIST" > "$RUNNER_TEMP/denylist.txt"
+            cargo run --release --manifest-path tools/harness-tools/Cargo.toml -- audit --denylist "$RUNNER_TEMP/denylist.txt"
+          else
+            cargo run --release --manifest-path tools/harness-tools/Cargo.toml -- audit --no-denylist
+          fi
+
   install:
     name: install.sh on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}

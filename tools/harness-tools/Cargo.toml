@@ -1,0 +1,21 @@
+[package]
+name = "harness-tools"
+version = "0.1.0"
+edition = "2021"
+description = "Leak fence and helpers for the AI Second Brain harness repo"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "harness-tools"
+path = "src/main.rs"
+
+[dependencies]
+regex = "1"
+
+[dev-dependencies]
+tempfile = "3"
+
+# Not part of any outer workspace. Build output goes to the machine-wide shared
+# target dir from ~/.cargo/config.toml; never set target-dir here.
+[workspace]

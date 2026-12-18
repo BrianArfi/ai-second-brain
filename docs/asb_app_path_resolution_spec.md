@@ -15,7 +15,7 @@ The session root was `C:/Users/you/.gemini/antigravity/scratch/product-second-br
 
 The app reported:
 
-> `journal/interview_prep_2026-09-14_zuhair_salkhadi.md` couldn't be opened. The app looked in `C:\Users\the owner\.gemini\antigravity\scratch\product-second-brain\journal\interview_prep_2026-09-14_zuhair_salkhadi.md`, which doesn't exist. The link looks like it lost its leading path prefix.
+> `journal/interview_prep_2026-09-14_zuhair_salkhadi.md` couldn't be opened. The app looked in `C:\Users\you\.gemini\antigravity\scratch\product-second-brain\journal\interview_prep_2026-09-14_zuhair_salkhadi.md`, which doesn't exist. The link looks like it lost its leading path prefix.
 
 Two things are wrong here, and only the second is the app's.
 
@@ -23,11 +23,11 @@ The file genuinely was not in that checkout, so the app was right to fail. **But
 
 ### Failure B: a Windows absolute path mangled into a UNC path
 
-After copying the file into the session's own checkout, the assistant wrote the path in bold markdown with a backslash that needed escaping. What reached the renderer was `C:\Users\the owner\\.gemini\antigravity\...`. The app then reported:
+After copying the file into the session's own checkout, the assistant wrote the path in bold markdown with a backslash that needed escaping. What reached the renderer was `C:\Users\you\\.gemini\antigravity\...`. The app then reported:
 
 > `\\.gemini\antigravity\scratch\product-second-brain\journal\interview_prep_2026-09-14_zuhair_salkhadi.md` isn't there any more, or was never written to that path.
 
-The renderer consumed `C:\Users\the owner\` and treated the remaining `\\.gemini\...` as a UNC root. The file existed and was correct. **Only the rendering failed.**
+The renderer consumed `C:\Users\you\` and treated the remaining `\\.gemini\...` as a UNC root. The file existed and was correct. **Only the rendering failed.**
 
 ### Failure C, historical: relative link resolved against the workspace root
 
