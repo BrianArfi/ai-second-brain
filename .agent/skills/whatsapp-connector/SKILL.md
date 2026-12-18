@@ -3,6 +3,8 @@ name: WhatsApp Connector
 description: Read and draft WhatsApp messages through the local whatsapp-mcp bridge (MCP over stdio), never through browser automation. Sends are staged for out-of-band approval, never claimed as delivered.
 ---
 
+If LOCAL.md exists in this folder, read it first: it holds this workspace's own names, paths and ids.
+
 # WhatsApp Connector Skill
 
 This is the owner's personal infrastructure, not Work client work. It runs

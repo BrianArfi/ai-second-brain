@@ -3,6 +3,8 @@ name: Fathom Connector
 description: A skill to interact with the Fathom AI API, allowing retrieval of meetings, recordings, and transcripts.
 ---
 
+If LOCAL.md exists in this folder, read it first: it holds this workspace's own names, paths and ids.
+
 # Fathom Connector Skill
 
 > **Preferred method**: Use the **MCP Fathom server** (`mcp__fathom__*` tools), configured in `~/.claude/settings.json`. It is faster, needs no timeout guards, and exposes meetings, transcripts, and summaries natively.

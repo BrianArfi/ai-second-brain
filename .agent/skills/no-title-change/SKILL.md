@@ -3,6 +3,8 @@ name: No Title Change Enforcement
 description: Enforces that updating existing Google Docs or Sheets must NOT change their titles. This preserves document IDs and internal links.
 ---
 
+If LOCAL.md exists in this folder, read it first: it holds this workspace's own names, paths and ids.
+
 # No Title Change Enforcement
 
 This skill ensures that when Antigravity updates an existing file on Google Drive (Work or Personal), the original title of the document is preserved, regardless of the local file name.

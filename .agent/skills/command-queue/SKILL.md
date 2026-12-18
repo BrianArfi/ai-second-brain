@@ -5,7 +5,9 @@ description: Turns the owner's task-comments (by:"owner" comments on dashboard t
 
 # Command Queue
 
-If LOCAL.md exists in this folder, read it first: it holds this workspace's own names, paths and ids. Here it sets `owner_id:` (the `by` value of the owner's comments; env `COMMAND_QUEUE_OWNER_ID` overrides it; default `owner`).
+If LOCAL.md exists in this folder, read it first: it holds this workspace's own names, paths and ids.
+
+Here LOCAL.md sets `owner_id:` (the `by` value of the owner's comments; env `COMMAND_QUEUE_OWNER_ID` overrides it; default `owner`).
 
 The owner writes commands as comments on dashboard tickets (`journal/state/tickets.json`,
 `comments[]` with `by:"owner"`). Before this, nothing executed them — they sat as
