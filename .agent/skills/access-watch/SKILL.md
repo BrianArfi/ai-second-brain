@@ -1,3 +1,8 @@
+---
+name: access-watch
+description: Finds every request for access that is waiting on the owner, from both places they arrive, and verifies each one against the live permission state before reporting it.
+---
+
 # access-watch
 
 Finds every request for access that is waiting on the owner, from both places they arrive, and verifies each one against the live permission state before reporting it.

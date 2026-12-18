@@ -211,10 +211,11 @@ Patches are welcome. Start with [`CONTRIBUTING.md`](CONTRIBUTING.md): it explain
 Before you open a pull request:
 
 ```bash
-python3 tools/repo_check.py
+cargo run --release --manifest-path tools/harness-tools/Cargo.toml -- check
+cargo run --release --manifest-path tools/harness-tools/Cargo.toml -- audit
 ```
 
-That checks the tree for anything personal (client names, home paths, emails, ticket keys, credentials), makes sure every script parses, and reports skills that are missing frontmatter.
+`check` tests the structure: required files, the manifest, frontmatter on every skill, agent and command, JSON, and shell and Python syntax. `audit` scans for anything personal (home paths, emails, tokens, keys, and the names in a private denylist). Both must pass.
 
 Found a security problem? Do not open an issue. Follow [`SECURITY.md`](SECURITY.md).
 

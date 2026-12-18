@@ -13,8 +13,7 @@ Evidence, first match wins:
      Super App, ABC and ABC Example App, ML LiveOps, ABC ExampleClient Suite,
      RP ExampleClient and Rewards, SP ExamplePlatform. SP is skipped when the
      project or title names LMS, Spotlight or SACO (those sit on the SP board
-     but are not ExamplePlatform work). ExampleClient is skipped (Example Program Migration
-     carries Travel Shop and Ecom work alike).
+     but are not ExamplePlatform work).
 
     python3 .agent/skills/linear-connector/scripts/linear_squad_autolabel.py [--team W1] [--out PATH]
     python3 .agent/skills/linear-connector/scripts/linear_squad_autolabel.py --apply --approved
@@ -82,7 +81,7 @@ def decide(i, valid):
         if s:
             return s, f"project Product label {prods[0]}"
     text = " ".join((a.get("url") or "") + " " + (a.get("title") or "") for a in i["attachments"]["nodes"])
-    boards = set(re.findall(r"\b(" + "|".join(BOARD_SQUAD) + r"|ExampleClient)-\d+\b", text))
+    boards = set(re.findall(r"\b(" + "|".join(BOARD_SQUAD) + r")-\d+\b", text))
     if len(boards) == 1:
         b = boards.pop()
         if b == "SP" and SP_SKIP.search((proj.get("name") or "") + " " + i["title"]):

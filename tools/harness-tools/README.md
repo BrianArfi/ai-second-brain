@@ -96,3 +96,22 @@ cargo build --release --manifest-path tools/harness-tools/Cargo.toml
 
 Do not set a `target-dir`. Where the machine has a shared one, it comes from the user's
 cargo config.
+
+## check (structure of the tracked tree)
+
+```
+harness-tools check [--root DIR] [--no-syntax]
+```
+
+Runs on the files `git ls-files` lists in `--root`. Output is one `file:line: message` per
+finding; exit 0 clean, 1 findings, 2 setup error. Checks:
+
+| Check | Rule |
+|---|---|
+| required files | README, LICENSE, AGENTS.md, CONTRIBUTING, CHANGELOG, CLAUDE.md.template, install.sh, the manifest, the audit skip list, `.claude/settings.json` |
+| manifest | `harness-manifest.toml` parses and every `[[entry]]` has a `path` |
+| frontmatter | `.agent/skills/*/SKILL.md` and `.claude/agents/*.md` need `name` and `description`; `.claude/commands/*.md` need `description`. Keys must start the line and carry a value |
+| JSON | every tracked `.json` file parses |
+| syntax | every `.sh` file passes `bash -n`; every `.py` file parses (needs `python3`, skipped with a notice if missing; `--no-syntax` skips both) |
+
+Personal data is not checked here: `audit` does that.

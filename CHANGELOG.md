@@ -24,6 +24,9 @@ Versions 0.11.0 to 0.18.0 were tagged without CHANGELOG sections, so this sectio
 also holds the changes made since 0.10.0 (2 Dec 2026) that were never written up
 under a version.
 
+- **`harness-tools check` replaces `tools/repo_check.py`.** The new subcommand tests the tracked tree: required root files, `harness-manifest.toml` parses and every entry has a path, frontmatter on every skill, agent and command, JSON validity, and shell and Python syntax. Personal data stays with `harness-tools audit`. The Python checker, its baseline file and its list of client names in public source are removed. CI runs `cargo test`, `check` and `audit`; the pull request template and README say the same.
+- Removed from the tree: two one-off client scripts for a Jira migration board, two client-specific ClickUp task seeders, and a client SEO audit workflow. They never belonged in the harness. One skill, `access-watch`, now carries the frontmatter it was missing.
+
 - **Project `CLAUDE.md` trimmed under the 6 KB budget.** The part outside the ASB:MANAGED blocks went from about 6.8 KB to about 6.1 KB, under the 6144 B budget that `harness_budget_check.py` enforces. Lines whose full text already lives in `docs/claude_md_detail.md` are now shorter pointers, and near-duplicate wording was merged. Every hard rule keeps its core. The ASB:MANAGED blocks are untouched.
 - Project `CLAUDE.md` and `AGENTS.md`: a new ASB:MANAGED `identity` block, "Your Name: Assistant". The assistant refers to itself by name in the third person and never says "I" or "me" for itself. It applies to chat replies, choice cards, summaries and status lines, not to text the person publishes as themselves. The person can rename it in Settings.
 - Managed blocks rewritten shorter in both files (branching, work tree and the others): same hard rules, fewer words. The `asb-choices` and `asb-skill-shape` skills in `.claude/skills/` were added or updated in the same change (commit 45cc463e9).

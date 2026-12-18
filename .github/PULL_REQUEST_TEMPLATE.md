@@ -14,7 +14,7 @@
 ## Checklist
 
 - [ ] No credential, real client name, home path, email, or ticket key is in the diff
-- [ ] `python3 tools/repo_check.py` passes
+- [ ] `harness-tools check` and `harness-tools audit` pass (see tools/harness-tools/README.md)
 - [ ] A new skill has `SKILL.md` frontmatter with `name` and `description`
 - [ ] Anything that sends, publishes, or deletes is behind an `--approved` flag
 - [ ] Docs updated if a user has to do something differently

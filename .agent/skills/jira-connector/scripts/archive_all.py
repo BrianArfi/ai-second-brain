@@ -4,7 +4,7 @@ Keeps what the Linear importer drops: closed tickets, full history, every
 comment with its author, PR/branch links (Development field), and every file.
 
     python3 .agent/skills/jira-connector/scripts/archive_all.py \
-        --out ~/jira_archive_2026-10-16 [--projects ExampleClient,ABC] [--no-files]
+        --out ~/jira_archive_2026-10-16 [--projects KEY1,KEY2] [--no-files]
         [--since 2026-10-16]   # archive #2: only issues updated since that date
 
 Layout:  <out>/<PROJECT>/issues.jsonl   one full issue per line
@@ -27,9 +27,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from jira_client import AUTH, HEADERS  # noqa: E402
 
 DOMAIN = "examplevendor.atlassian.net"
-PROJECTS = ["ExampleClient", "ABC", "ABC", "ABC", "ABC", "SP", "ML", "ABC", "RP"]
+PROJECTS = ["ABC", "ABC", "ABC", "ABC", "SP", "ML", "ABC", "RP"]
 # Live audit, 15 Oct 2026 (Linear_Migration_No_Data_Loss_Plan section 2)
-AUDIT = {"ExampleClient": 345, "ABC": 501, "ABC": 194, "ABC": 430, "ABC": 1355,
+AUDIT = {"ABC": 501, "ABC": 194, "ABC": 430, "ABC": 1355,
          "SP": 287, "ML": 409, "ABC": 331, "RP": 612}
 
 session = requests.Session()

@@ -11,9 +11,7 @@ CODE_OF_CONDUCT.md
 # The workflows are not shipped content.
 .github
 # Test fixtures for leak detectors: they hold fake tokens, fake keys and sample paths
-# so the detectors can be tested. tools/repo_check.py is the older Python checker.
-tools/repo_check.py
-tools/repo_check_baseline.txt
+# so the detectors can be tested.
 tools/harness-tools
 # Deliberately public personal material (the workshop deck, written in the owner's voice).
 docs/workshop

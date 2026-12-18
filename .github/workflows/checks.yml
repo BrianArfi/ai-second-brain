@@ -7,18 +7,18 @@ on:
   workflow_dispatch:
 
 jobs:
-  repo-check:
-    name: repo check
+  structure-check:
+    name: structure check (harness-tools)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Unit tests
+        run: cargo test --manifest-path tools/harness-tools/Cargo.toml
+      - name: Required files, manifest, frontmatter, JSON, shell and Python syntax
+        run: cargo run --release --manifest-path tools/harness-tools/Cargo.toml -- check
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Rules self-test
-        run: python3 tools/repo_check.py --selftest
-      - name: Personal data, syntax, frontmatter
-        run: python3 tools/repo_check.py
       - name: Capability pack installer
         run: python3 tools/test_pack.py
 

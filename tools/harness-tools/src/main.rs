@@ -7,6 +7,11 @@
 //!   harness-tools pull --source DIR --target DIR [--manifest FILE] [--psb-owned FILE]
 //!                      [--apply] [--verbose]
 //!
+//!   harness-tools check [--root DIR] [--no-syntax]
+//!
+//! `check` tests the structure of the tracked tree (required files, manifest, frontmatter,
+//! JSON, shell and Python syntax). Personal data is `audit`'s job. Exit 0 ok, 1 findings.
+//!
 //! `pull` brings the files listed in harness-manifest.toml from the harness checkout into a
 //! consumer checkout (dry run by default; see pull.rs). Exit 0 ok, 1 conflicts, 2 error.
 //!
@@ -16,6 +21,7 @@
 //! Exit 0 clean, 1 findings, 2 usage or setup error.
 
 mod audit;
+mod check;
 mod pull;
 
 use audit::{parse_skip_list, Auditor, Denylist, Finding};
@@ -41,7 +47,8 @@ fn usage() -> ExitCode {
         "usage: harness-tools audit [PATH] [--rev REV] [--root DIR] [--denylist FILE] \
          [--no-denylist] [--require-denylist] [--skip-file FILE] [--no-skip-file]\n       \
          harness-tools pull --source DIR --target DIR [--manifest FILE] [--psb-owned FILE] \
-         [--apply] [--verbose]"
+         [--apply] [--verbose]\n       \
+         harness-tools check [--root DIR] [--no-syntax]"
     );
     ExitCode::from(2)
 }
@@ -262,6 +269,13 @@ fn main() -> ExitCode {
             Ok(c) => ExitCode::from(c),
             Err(e) => {
                 eprintln!("harness-tools pull: {e}");
+                ExitCode::from(2)
+            }
+        },
+        Some("check") => match check::run_cli(&args[1..]) {
+            Ok(c) => c,
+            Err(e) => {
+                eprintln!("harness-tools check: {e}");
                 ExitCode::from(2)
             }
         },
