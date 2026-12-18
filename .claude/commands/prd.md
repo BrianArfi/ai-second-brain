@@ -5,12 +5,10 @@ argument-hint: "<feature/product name or brief>"
 
 PRD workflow (Work):
 
-> **ExampleCo / ExampleProgram client-facing BRD?** If the deliverable is a BRD or feature doc that will be SHARED
-> WITH the ExampleCo / ExampleProgram client, do NOT use the technical PRD pipeline below. ExampleCo told us (via Teammate,
-> 30 Jun 2026) our standard BRD is too technical. Use the lightweight, visual, business-outcome
-> "Feature Release Document" format in `.agent/skills/prd-pipeline/templates/brd_exampleco.md`
-> (Problem → Solution → Key Features → User Impact → Success Metrics → screenshot, or the
-> Objective/Problem/Goals + Desktop/Mobile-walkthrough variant). Still English, no em-dashes, still
+> **Client-facing BRD?** If the deliverable is a BRD or feature doc that will be SHARED WITH a client who found the
+> standard BRD too technical, do NOT use the technical PRD pipeline below. Use a lightweight, visual, business-outcome
+> "Feature Release Document" (Problem, Solution, Key Features, User Impact, Success Metrics, screenshot). Keep your
+> own template for it under `.agent/skills/prd-pipeline/templates/`. Still English, no em-dashes, still
 > draft-reviewed and Drive-published, but no Gherkin / data models / acceptance-criteria / sign-off bloat.
 > Internal eng PRDs continue to use the full pipeline.
 

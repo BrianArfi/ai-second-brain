@@ -47,6 +47,19 @@ A denylist hit prints `denylist term=N`, where N counts the term lines from 1. L
 term up in your own file. CI can use the same list through the repo secret
 `HARNESS_AUDIT_DENYLIST`; without the secret it runs the generic rules only.
 
+### Requiring the denylist on push (opt-in)
+
+By default `.githooks/pre-push` runs the generic rules when no private denylist file
+exists. To make a machine refuse such a push, set in that clone:
+
+```
+git config harness.requireDenylist true
+```
+
+With the setting on and the denylist file missing, the hook stops the push with a
+message to push from the machine that holds the denylist. Clones without the setting
+behave as before.
+
 ### Skip list
 
 `.harness-audit-skip` (repo root) lists path prefixes that are not scanned: legal files

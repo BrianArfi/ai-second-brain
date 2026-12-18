@@ -13,10 +13,10 @@ Orchestrate the creation of production-grade PRDs through a sequential 4-state p
 - Significantly reworking an existing PRD that lacks depth
 - Any time the user says "create PRD", "draft PRD", or "PRD pipeline"
 
-> **Exception - ExampleCo / ExampleProgram client-facing BRDs:** Do NOT run this technical pipeline for a BRD/feature
-> doc shared WITH the ExampleCo / ExampleProgram client. ExampleCo flagged our standard BRD as too technical (via Teammate,
-> 30 Jun 2026). Use `templates/brd_exampleco.md` (lightweight visual "Feature Release Document" format) instead.
-> The full pipeline still applies to INTERNAL eng PRDs.
+> **Exception - client-facing BRDs:** If a client says the standard BRD is too technical, do not run this
+> technical pipeline for the document shared with that client. Use a lightweight, visual "Feature Release Document"
+> instead (Problem, Solution, Key Features, User Impact, Success Metrics). Keep your own template for it in
+> `templates/`. The full pipeline still applies to INTERNAL eng PRDs.
 
 ## Pipeline Overview
 

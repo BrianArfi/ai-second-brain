@@ -11,6 +11,10 @@
 # Binary:                 $HARNESS_TOOLS, else `harness-tools` on PATH, else built with
 #                         cargo from tools/harness-tools (shared target dir, no override).
 #
+# Opt-in strict mode: `git config harness.requireDenylist true` makes the hook refuse
+# the push when the private denylist file is missing, instead of falling back to the
+# generic rules. Without that setting nothing changes.
+#
 # Git skips this hook with --no-verify. CI runs the generic audit as the second line.
 
 set -u
@@ -25,6 +29,10 @@ deny="${HARNESS_AUDIT_DENYLIST:-${XDG_CONFIG_HOME:-$HOME/.config}/harness-audit/
 deny_args=()
 if [ -f "$deny" ]; then
   deny_args=(--denylist "$deny")
+elif [ "$(git config --get --type=bool harness.requireDenylist 2>/dev/null)" = "true" ]; then
+  echo "pre-push: REFUSED. harness.requireDenylist is true and there is no private denylist at $deny." >&2
+  echo "pre-push: push the harness from WSL, where the private denylist lives." >&2
+  exit 1
 else
   echo "pre-push: no private denylist at $deny, running the generic rules only." >&2
 fi

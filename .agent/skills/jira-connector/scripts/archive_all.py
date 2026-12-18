@@ -4,8 +4,14 @@ Keeps what the Linear importer drops: closed tickets, full history, every
 comment with its author, PR/branch links (Development field), and every file.
 
     python3 .agent/skills/jira-connector/scripts/archive_all.py \
-        --out ~/jira_archive_2026-10-16 [--projects KEY1,KEY2] [--no-files]
-        [--since 2026-10-16]   # archive #2: only issues updated since that date
+        --out ~/jira_archive --projects PROJ,OTHER [--no-files] [--since YYYY-MM-DD]
+        [--domain yourcompany.atlassian.net] [--audit-file audit.json]
+
+Project keys come from --projects or the JIRA_ARCHIVE_PROJECTS env var (comma
+separated); there is no built-in list. The Jira site comes from --domain or
+JIRA_DOMAIN. --audit-file is an optional JSON object {"PROJ": 123} with the issue
+count you expect per project; it is copied into the manifest for comparison.
+--since archives only issues updated on or after that date (a second pass).
 
 Layout:  <out>/<PROJECT>/issues.jsonl   one full issue per line
          <out>/<PROJECT>/files/<KEY>/<attachment id>_<filename>
@@ -26,11 +32,8 @@ import requests
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from jira_client import AUTH, HEADERS  # noqa: E402
 
-DOMAIN = "examplevendor.atlassian.net"
-PROJECTS = ["ABC", "ABC", "ABC", "ABC", "SP", "ML", "ABC", "RP"]
-# Live audit, 15 Oct 2026 (Linear_Migration_No_Data_Loss_Plan section 2)
-AUDIT = {"ABC": 501, "ABC": 194, "ABC": 430, "ABC": 1355,
-         "SP": 287, "ML": 409, "ABC": 331, "RP": 612}
+DOMAIN = os.environ.get("JIRA_DOMAIN", "yourcompany.atlassian.net")
+AUDIT = {}  # filled from --audit-file
 
 session = requests.Session()
 session.auth = AUTH
@@ -176,17 +179,28 @@ def archive_project(project, out, with_files, since, workers):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
-    ap.add_argument("--projects", default=",".join(PROJECTS))
+    ap.add_argument("--projects", default=os.environ.get("JIRA_ARCHIVE_PROJECTS", ""),
+                    help="comma separated Jira project keys, for example PROJ,OTHER")
+    ap.add_argument("--domain", help="Jira site, for example yourcompany.atlassian.net")
+    ap.add_argument("--audit-file", help="JSON object {project key: expected issue count}")
     ap.add_argument("--no-files", action="store_true")
     ap.add_argument("--since", help="only issues updated on or after YYYY-MM-DD (archive #2)")
     ap.add_argument("--workers", type=int, default=6)
     a = ap.parse_args()
+    global DOMAIN
+    if a.domain:
+        DOMAIN = a.domain
+    projects = [p.strip() for p in a.projects.split(",") if p.strip()]
+    if not projects:
+        ap.error("no project keys: pass --projects PROJ,OTHER or set JIRA_ARCHIVE_PROJECTS")
+    if a.audit_file:
+        AUDIT.update(json.load(open(a.audit_file)))
     os.makedirs(a.out, exist_ok=True)
     manifest = {"domain": DOMAIN, "started": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                 "since": a.since, "projects": {}}
-    for p in a.projects.split(","):
+    for p in projects:
         s = archive_project(p, a.out, not a.no_files, a.since, a.workers)
-        s["audit_15_oct"] = AUDIT.get(p)
+        s["audit_expected"] = AUDIT.get(p)
         manifest["projects"][p] = s
         json.dump(manifest, open(os.path.join(a.out, "manifest.json"), "w"), indent=1)
         print(f"[{p}] done: {s}", flush=True)
