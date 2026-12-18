@@ -296,6 +296,16 @@
         "hooks": [
           {
             "type": "command",
+            "command": "python3 \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/background_wait_guard.py\"",
+            "timeout": 15,
+            "statusMessage": "Checking background jobs..."
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
             "command": "python3 \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/draft_lint_stop.py\"",
             "timeout": 20,
             "statusMessage": "Checking drafts..."

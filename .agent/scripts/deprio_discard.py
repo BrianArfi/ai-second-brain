@@ -206,12 +206,12 @@ def cmd_notices(args):
         if len(recs) == 1:
             L.append(f'> hi, still need one thing from you: {clip(first.get("what"), 110)} '
                      f'been {age_days(first):.0f} days on this. if it is not needed any more just '
-                     f'say so and i will close it, otherwise can you get to it before {deadline} ya')
+                     f'say so and i will close it, otherwise can you get to it before {deadline}?')
         else:
             L.append(f'> hi, i have {len(recs)} things still open on your side, oldest is '
                      f'{age_days(first):.0f} days. listing them so you can see them in one place. '
                      f'anything that is no longer needed, say so and i will close it. '
-                     f'the rest i need before {deadline} ya')
+                     f'can you get the rest to me before {deadline}?')
             L.append('>')
             for r in recs[:8]:
                 L.append(f'> - {clip(r.get("what"), 90)}')

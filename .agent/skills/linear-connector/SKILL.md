@@ -55,6 +55,8 @@ python3 $L daily-digest
 # writes -- refuse without --approved
 python3 $L create-issue --team ENG --title "..." --description "..." --approved
 python3 $L update-issue ENG-123 --state "In Progress" --approved
+python3 $L create-issue --team W1 --title "..." --description-file spec.md --labels "Seller Portal,Example App" --approved
+python3 $L update-issue W1-123 --add-label "Bug" --remove-label "Feature" --description-file spec.md --approved   # --labels REPLACES the whole set
 python3 $L comment ENG-123 --body-file draft.md --approved
 
 # roles -- restrict-admins is a dry run until --approved; owners are never touched

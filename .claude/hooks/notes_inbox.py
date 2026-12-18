@@ -22,12 +22,15 @@ def main():
     session = str(payload.get("session_id") or "")
     import session_coord_common as C
     import session_notes as N
-    cards = C.load_cards()
-    card = C.find_card(session, cards) if session else None
+    # Open only the cards this needs (own card, then each sender), never all of them:
+    # loading every card made this hook time out at 10s on Windows (RUST-9).
+    card = C.find_card_fast(session) if session else None
     nodes = list((card or {}).get("nodes") or [])
     items = N.inbox(session, nodes)[:MAX_NOTES]
     if not items:
         return
+    senders = {str(note.get("from") or "") for _, note in items}
+    cards = [c for c in (C.find_card_fast(r) for r in senders) if c]
     print("Notes from other sessions (%d):" % len(items))
     for _, note in items:
         print("- " + N.format_note(note, cards))

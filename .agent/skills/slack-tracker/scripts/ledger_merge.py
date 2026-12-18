@@ -101,6 +101,10 @@ def _merge_item(a, b):
         longer, shorter = (text_a, text_b) if len(text_a) > len(text_b) else (text_b, text_a)
         if _is_cut_copy(shorter, longer):
             merged['text'] = longer
+    # Triage verdicts are paid model calls; keep the newest one from either side.
+    tri = [x.get('triage') for x in (a, b) if x.get('triage')]
+    if tri:
+        merged['triage'] = max(tri, key=lambda t: _num(t.get('at')))
     # The earliest sighting is the true one; a second machine seeing it later
     # does not make it newer.
     first_seen = [x.get('first_seen') for x in (a, b) if x.get('first_seen')]

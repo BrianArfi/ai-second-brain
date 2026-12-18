@@ -68,7 +68,9 @@ def main():
     env = os.environ.get("CLAUDE_PROJECT_DIR")
     ws = env if env and os.path.isdir(env) else str(ROOT)
     me = payload.get("session_id") or os.environ.get("CLAUDE_CODE_SESSION_ID")
-    lines = sc.active_brief(sc.load_cards(ws), limit=5, exclude=me)
+    # active_brief keeps cards active in the last 24h; files untouched for 25h cannot hold
+    # one, so they are skipped unopened (all-card load timed out at 10s on Windows, RUST-9).
+    lines = sc.active_brief(sc.load_cards(ws, modified_within_hours=25), limit=5, exclude=me)
     launch_refine(sc, ws)
     if not lines:
         print("{}")

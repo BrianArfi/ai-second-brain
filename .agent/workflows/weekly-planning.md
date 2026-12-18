@@ -59,6 +59,14 @@ python .agent/skills/google-calendar-connector/gcal_manager.py sweep --profile w
 
 Synthesize everything from Phase 1 into a review. Structure:
 
+### Status claims need a probe (mandatory, added 30 Nov 2026)
+
+Before any item is listed as pending, open, "not sent" or "no reply", run `python3 .agent/scripts/status_claim_check.py <ids>` on its COM-/WAIT-/DEC- ids and print the verdict next to the item. LIKELY_DONE, ANSWERED and CLOSED items are shown as such, never as open. CANDIDATE means the matcher found a possible delivery that the owner has not confirmed: show it as "candidate, needs the owner to confirm", never as done and never as plain open. If the probe cannot run, write UNVERIFIED, never open. A draft file under `journal/drafts/` is never a status source. On 30 Nov 2026 this review called three delivered items open.
+
+- **Closed this week**: run `python3 .agent/skills/commitment-ledger/scripts/commitment_ledger.py closed-since --days 7` and list the result in its own section.
+- **Work-tree history**: for each node the review reports, run `python3 .agent/scripts/work_tree.py history <node> --days 7 --children` and use it as the source of "what happened".
+- Run `python3 .agent/scripts/verify_briefing_numbers.py --briefing <file>` before delivery. Fix every UNPROBED line.
+
 ### Work - Last Week
 - **Example App**: ExampleVendor, ExampleProgram, App Verification status
 - **Example Program / ExampleCo**: Standalone app progress, CMS phase 2

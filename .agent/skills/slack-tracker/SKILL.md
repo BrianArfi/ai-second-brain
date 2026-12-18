@@ -27,6 +27,10 @@ This skill manages the mapping of Slack channels to specific clients and teams A
 
 **Layer 2 — Classifier (GLM via agy-bridge, cheap):** `mention_ledger.py classify` batches the digest + open items through `--task harvest` (GLM/Gemini chain) → needs_reply / action_item / meeting_input / fyi / noise + urgency. GLM never decides answered/open — that stays mechanical.
 
+**Layer 2b — Triage into tasks (Claude Sonnet via , added 14 Dec 2026):**  reads what happened after each open item and gives one verdict:  /  /  close the item and log the evidence to ;  and  stay open with an action, owner and work-tree node.  writes those into the generated  block of  (never hand-edit it).  undoes a wrong close. Guards: no close without evidence; YourManager closes only on a short ack; access requests never close as fyi. Cron: hourly in work hours.
+
+**Layer 2b — Triage into tasks (Claude Sonnet via `ai_call`, added 14 Dec 2026):** `mention_ledger.py triage [--limit N]` reads what happened after each open item and gives one verdict: `done` / `fyi` / `stale` close the item and log the evidence to `journal/slack_triage/closed_<date>.md`; `owner` and `deflect` stay open with an action, owner and work-tree node. `todo-sync` writes those into the generated `slack-mentions` block of `journal/todo.md` (never hand-edit it). `reopen <item_id>` undoes a wrong close. Guards: no close without evidence; YourManager closes only on a short ack; access requests never close as fyi. Cron: hourly in work hours (`triage_cron.log`).
+
 **Layer 3 — Surface (Claude, morning/evening updates):** `mention_ledger.py report` prints the "🔴 Waiting on your reply" markdown (priority authors first — any YourManager message is 🔥, then newest). The daily updates embed this and the owner can `mention_ledger.py dismiss <item_id>` anything handled offline.
 
 ```bash
@@ -35,6 +39,9 @@ python3 .agent/skills/slack-tracker/scripts/mention_ledger.py sweep --reseed-thr
 python3 tests/test_slack_thread_pass.py                                 # regression: the thread pass
 python3 .agent/skills/slack-tracker/scripts/mention_ledger.py report    # for briefings
 python3 .agent/skills/slack-tracker/scripts/mention_ledger.py classify  # GLM triage of digest
+python3 .agent/skills/slack-tracker/scripts/mention_ledger.py triage --limit 40   # done/owner/deflect/fyi/stale
+python3 .agent/skills/slack-tracker/scripts/mention_ledger.py todo-sync           # owner+deflect -> journal/todo.md
+python3 .agent/skills/slack-tracker/scripts/mention_ledger.py triage --limit 40 && python3 .agent/skills/slack-tracker/scripts/mention_ledger.py todo-sync
 python3 .agent/skills/slack-tracker/scripts/mention_ledger.py dismiss <SLACK_ID>:1783574754.502969
 ```
 

@@ -118,6 +118,16 @@ if [ -n "$PIDS" ]; then
     fi
 fi
 
+# ── 1b. listener invisible here, but something already serves the UI ────────
+# Git Bash on Windows has neither lsof nor ss, so PIDS is always empty there and
+# every session start used to launch a second server that died at once (port held,
+# often by the WSL relay; RUST-9, 8 Dec 2026). If the UI already serves, leave it.
+if [ -z "$PIDS" ] && ! command -v lsof >/dev/null 2>&1 && ! command -v ss >/dev/null 2>&1 \
+        && serves_ui; then
+    echo "✅ Dashboard already serves on port $PORT (listener not inspectable here)"
+    exit 0
+fi
+
 # ── 2. start a fresh one from the repo root ─────────────────────────────────
 
 echo "🔄 Starting Dashboard server..."

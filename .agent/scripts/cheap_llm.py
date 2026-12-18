@@ -76,6 +76,20 @@ FALLBACK_POOL = [
 ]
 
 MAX_STEPS = 3
+
+# Dua flag opsional, default MATI (satu baris untuk balik). Env menimpa file ini:
+#   CHEAP_LLM_LEAN=1/0        langkah claude dipanggil ringan (ai_call --lean)
+#   CHEAP_LLM_HAIKU_FIRST=1/0 langkah claude dipindah ke depan rantai (selama GLM/agy mati)
+LEAN_CLAUDE = True
+HAIKU_FIRST = True
+
+def _flag(env_name, default):
+    v = os.environ.get(env_name, "").strip().lower()
+    if v in ("1", "true", "yes", "on"):
+        return True
+    if v in ("0", "false", "no", "off"):
+        return False
+    return default
 _FLASH_RE = re.compile(r"Gemini (\d+)\.(\d+) Flash \(([A-Za-z]+)\)")
 
 def _bridge():
@@ -137,6 +151,12 @@ def _step(entry, bridge, cfg, tier):
     return {"name": f"{backend}:{model}", "argv": ["--backend", backend, "--model", model]}
 
 def build_chain():
+    steps = _build_chain()
+    if _flag("CHEAP_LLM_HAIKU_FIRST", HAIKU_FIRST):
+        steps = [s for s in steps if "claude" in s] + [s for s in steps if "claude" not in s]
+    return steps
+
+def _build_chain():
     """The chain this machine can run: pinned `cheap_chain` if set, else the default
     steps that are available, topped up from FALLBACK_POOL, Haiku kept last."""
     try:
@@ -210,6 +230,8 @@ def _run_step(step, prompt_path, timeout, label):
     if "claude" in step:
         cmd = [sys.executable, AI_CALL, "--model", step["claude"], "--prompt-file", prompt_path,
                "--timeout", str(timeout)]
+        if _flag("CHEAP_LLM_LEAN", LEAN_CLAUDE):
+            cmd.append("--lean")
         cwd = tempfile.gettempdir()
     else:
         cmd = [sys.executable, AGY_RUN, "--task", "harvest", "--label", label,

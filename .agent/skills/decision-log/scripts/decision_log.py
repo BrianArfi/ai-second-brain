@@ -39,6 +39,16 @@ PEOPLE_PATH = os.path.join(BASE_DIR, 'journal', 'state', 'people.json')
 sys.path.insert(0, os.path.join(BASE_DIR, '.agent', 'scripts'))
 from work_tree import UNFILED, UnknownNode, resolve_or_die  # noqa: E402
 
+def _event(kind, it, summary=''):
+    """Append one work-tree history row (node_events.py). Never raises."""
+    try:
+        import node_events
+        src = (it.get('sources') or [{}])[0]
+        node_events.append(it.get('node') or UNFILED, kind, it.get('id', ''),
+                           summary or it.get('title', ''), src.get('url', ''), 'decision_log.py')
+    except Exception:  # noqa: BLE001
+        pass
+
 WIB = timezone(timedelta(hours=7))
 VALID_STATUS = ('open', 'decided', 'superseded')
 VALID_SOURCE_TYPES = ('fathom', 'slack', 'gdoc', 'manual')
@@ -171,6 +181,7 @@ def cmd_add(args):
     }
     state['items'][iid] = item
     save_state(state)
+    _event('add', item)
     print(f'added: {iid} - {args.title}')
 
 def cmd_refile(args):
@@ -207,6 +218,7 @@ def cmd_decide(args):
         updated_at=now,
     )
     save_state(state)
+    _event('decide', it, f"{it.get('title', '')}: {args.decision}")
     print(f'decided: {args.item_id} - {args.decision}')
 
 # ------------------------------------------------------------- supersede ----

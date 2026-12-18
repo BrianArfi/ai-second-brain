@@ -1,0 +1,386 @@
+{
+  "source": "Hand-maintained from each vendor's pricing page (non-Claude models). Claude prices live in pricing.json and win on a name clash.",
+  "checked_at": "2026-11-30",
+  "comment": "OpenAI reasoning tokens are billed as output tokens and are already inside output_tokens. DeepSeek rows use PEAK rates (off-peak is half). Long-context tiers map to `over` (whole request at the higher rates); OpenAI Fast mode maps to `fast` / `fast_over`.",
+  "aliases": {
+    "deepseek-v4.1-flash-1017": "deepseek-v4.1-flash",
+    "deepseek-flash": "deepseek-v4.1-flash",
+    "deepseek-v4-flash": "deepseek-v4.1-flash",
+    "gemini-3.1-pro-preview": "gemini-3.1-pro",
+    "gemini-3.6-flash": "gemini-3.5-flash"
+  },
+  "no_price": {
+    "kimi-for-coding": "Kimi Code membership, no per-token price",
+    "codex-auto-review": "OpenAI does not publish a price for the auto-review model",
+    "kimi-latest": "deprecated, no current price",
+    "kimi-k2-0905-preview": "deprecated, no current price",
+    "kimi-k2-turbo-preview": "deprecated, no current price",
+    "kimi-k2": "deprecated, no current price",
+    "deepseek-chat": "not on DeepSeek's current pricing page",
+    "deepseek-reasoner": "not on DeepSeek's current pricing page",
+    "gpt-5.1-codex-mini": "not on OpenAI's current pricing page"
+  },
+  "models": {
+    "glm-5.3": {
+      "input": 1.4,
+      "output": 4.4,
+      "cache_read": 0.26,
+      "cache_write_5m": 1.4,
+      "cache_write_1h": 1.4,
+      "source_url": "https://docs.z.ai/guides/overview/pricing",
+      "checked_at": "2026-11-30",
+      "comment": "Vendor has no cache-write charge, so cache_write_5m and cache_write_1h equal the input price. Cached input storage is 'Limited-time Free' (cache_write null). No long-context tier on page. International USD page."
+    },
+    "glm-5.3-flash": {
+      "input": 0.15,
+      "output": 0.5,
+      "cache_read": 0.03,
+      "cache_write_5m": 0.15,
+      "cache_write_1h": 0.15,
+      "source_url": "https://docs.z.ai/guides/overview/pricing",
+      "checked_at": "2026-11-30",
+      "comment": "Vendor has no cache-write charge, so cache_write_5m and cache_write_1h equal the input price. Cached input storage is 'Limited-time Free' (cache_write null). No long-context tier on page. International USD page. Separate GLM-5.3-FlashX: 0.37/1.25, cache 0.075."
+    },
+    "glm-5.2": {
+      "input": 1.4,
+      "output": 4.4,
+      "cache_read": 0.26,
+      "cache_write_5m": 1.4,
+      "cache_write_1h": 1.4,
+      "source_url": "https://docs.z.ai/guides/overview/pricing",
+      "checked_at": "2026-11-30",
+      "comment": "Vendor has no cache-write charge, so cache_write_5m and cache_write_1h equal the input price. Cached input storage is 'Limited-time Free' (cache_write null). No long-context tier on page. International USD page."
+    },
+    "glm-4.6": {
+      "input": 0.6,
+      "output": 2.2,
+      "cache_read": 0.11,
+      "cache_write_5m": 0.6,
+      "cache_write_1h": 0.6,
+      "source_url": "https://docs.z.ai/guides/overview/pricing",
+      "checked_at": "2026-11-30",
+      "comment": "Vendor has no cache-write charge, so cache_write_5m and cache_write_1h equal the input price. Cached input storage is 'Limited-time Free' (cache_write null). No long-context tier on page. International USD page."
+    },
+    "glm-4.5-air": {
+      "input": 0.2,
+      "output": 1.1,
+      "cache_read": 0.03,
+      "cache_write_5m": 0.2,
+      "cache_write_1h": 0.2,
+      "source_url": "https://docs.z.ai/guides/overview/pricing",
+      "checked_at": "2026-11-30",
+      "comment": "Vendor has no cache-write charge, so cache_write_5m and cache_write_1h equal the input price. Cached input storage is 'Limited-time Free' (cache_write null). No long-context tier on page. International USD page."
+    },
+    "glm-4.5v": {
+      "input": 0.6,
+      "output": 1.8,
+      "cache_read": 0.11,
+      "cache_write_5m": 0.6,
+      "cache_write_1h": 0.6,
+      "source_url": "https://docs.z.ai/guides/overview/pricing",
+      "checked_at": "2026-11-30",
+      "comment": "Vendor has no cache-write charge, so cache_write_5m and cache_write_1h equal the input price. Cached input storage is 'Limited-time Free' (cache_write null). No long-context tier on page. International USD page."
+    },
+    "kimi-k2.6": {
+      "input": 0.95,
+      "output": 4.0,
+      "cache_read": 0.16,
+      "cache_write_5m": 0.95,
+      "cache_write_1h": 0.95,
+      "source_url": "https://www.kimi.ai/resources/kimi-k2-6-pricing",
+      "checked_at": "2026-11-30",
+      "comment": "Vendor has no cache-write charge, so cache_write_5m and cache_write_1h equal the input price. input = cache-miss $0.95. Context 262,144. kimi-k2.6 is closed to new users since Nov 1 2026, retirement expected late Dec 2026. Source is Kimi's own resources page; platform.kimi.ai pricing tables render empty to fetch. Batch (K3 only) is 60% of standard."
+    },
+    "muse-spark-1.3": {
+      "input": 1.25,
+      "output": 4.25,
+      "cache_read": 0.15,
+      "cache_write_5m": 1.25,
+      "cache_write_1h": 1.25,
+      "source_url": "https://dev.meta.ai/docs/pricing-rate-limits/",
+      "checked_at": "2026-11-30",
+      "comment": "Vendor has no cache-write charge, so cache_write_5m and cache_write_1h equal the input price. No long-context premium, no priority tier listed. Reasoning tokens bill at output rate per third-party (eesel), not confirmed on official page."
+    },
+    "muse-spark-1.2": {
+      "input": 1.25,
+      "output": 4.25,
+      "cache_read": 0.15,
+      "cache_write_5m": 1.25,
+      "cache_write_1h": 1.25,
+      "source_url": "https://dev.meta.ai/docs/pricing-rate-limits/",
+      "checked_at": "2026-11-30",
+      "comment": "Vendor has no cache-write charge, so cache_write_5m and cache_write_1h equal the input price. No long-context premium."
+    },
+    "muse-spark-1.1": {
+      "input": 1.25,
+      "output": 4.25,
+      "cache_read": 0.15,
+      "cache_write_5m": 1.25,
+      "cache_write_1h": 1.25,
+      "source_url": "https://dev.meta.ai/docs/pricing-rate-limits/",
+      "checked_at": "2026-11-30",
+      "comment": "Vendor has no cache-write charge, so cache_write_5m and cache_write_1h equal the input price. Standard mode only (no contributor mode)."
+    },
+    "muse-spark-1.3-contributor": {
+      "input": 0.1,
+      "output": 0.2,
+      "cache_read": 0.002,
+      "cache_write_5m": 0.1,
+      "cache_write_1h": 0.1,
+      "source_url": "https://dev.meta.ai/docs/pricing-rate-limits/",
+      "checked_at": "2026-11-30",
+      "comment": "Vendor has no cache-write charge, so cache_write_5m and cache_write_1h equal the input price. Discounted in exchange for letting Meta train on your prompts/responses."
+    },
+    "muse-spark-1.2-contributor": {
+      "input": 0.1,
+      "output": 0.2,
+      "cache_read": 0.002,
+      "cache_write_5m": 0.1,
+      "cache_write_1h": 0.1,
+      "source_url": "https://dev.meta.ai/docs/pricing-rate-limits/",
+      "checked_at": "2026-11-30",
+      "comment": "Vendor has no cache-write charge, so cache_write_5m and cache_write_1h equal the input price. Contributor mode."
+    },
+    "deepseek-v4.1-flash": {
+      "input": 0.3,
+      "output": 1.2,
+      "cache_read": 0.006,
+      "cache_write_5m": 0.3,
+      "cache_write_1h": 0.3,
+      "source_url": "https://api-docs.deepseek.com/quick_start/pricing",
+      "checked_at": "2026-11-30",
+      "comment": "Vendor has no cache-write charge, so cache_write_5m and cache_write_1h equal the input price. Log id deepseek-v4.1-flash-1017 = DeepSeek-V4.1-Flash-1017, API name now 'deepseek-flash'. Base rates are PEAK; `off_peak` is half. Each request is priced by its UTC time: peak = 01:00-04:00 and 06:00-10:00 UTC Mon-Fri (the vendor excludes Chinese holidays, which are not known here and are priced as peak). Input = cache-miss. Legacy deepseek-v4-flash billed at Flash price. Sister model deepseek-v4-pro peak 1.32/3.96/0.044, off-peak 0.66/1.98/0.022.",
+      "off_peak": {
+        "input": 0.15,
+        "output": 0.6,
+        "cache_read": 0.003,
+        "cache_write_5m": 0.15,
+        "cache_write_1h": 0.15
+      },
+      "peak_hours_utc": [
+        [
+          1,
+          4
+        ],
+        [
+          6,
+          10
+        ]
+      ]
+    },
+    "gpt-6.2-sol": {
+      "input": 2.0,
+      "output": 10.0,
+      "cache_read": 0.1,
+      "cache_write_5m": 2.0,
+      "cache_write_1h": 2.0,
+      "over": {
+        "threshold": 272000,
+        "input": 4.0,
+        "output": 15.0,
+        "cache_read": 0.2,
+        "cache_write_5m": 4.0,
+        "cache_write_1h": 4.0
+      },
+      "fast": {
+        "input": 4.0,
+        "output": 20.0,
+        "cache_read": 0.2,
+        "cache_write_5m": 4.0,
+        "cache_write_1h": 4.0
+      },
+      "fast_over": {
+        "threshold": 272000,
+        "input": 8.0,
+        "output": 30.0,
+        "cache_read": 0.4,
+        "cache_write_5m": 8.0,
+        "cache_write_1h": 8.0
+      },
+      "source_url": "https://developers.openai.com/api/docs/pricing",
+      "checked_at": "2026-11-30",
+      "comment": "Vendor has no cache-write charge, so cache_write_5m and cache_write_1h equal the input price. fast = vendor Fast mode (stated in notes). Long context >272K input: 4.00/15.00/cache 0.20. Fast mode (formerly Priority): 4.00/20.00/0.20 short (2x input, 2x output), long 8.00/30.00/0.40. No Flex row. Batch: 30% below standard (2h) / 40% below (8h). Row has extra columns ($2.50,$5.00 etc.) not interpreted by the fetch."
+    },
+    "gpt-6.1-terra": {
+      "input": 1.0,
+      "output": 5.0,
+      "cache_read": 0.05,
+      "cache_write_5m": 1.0,
+      "cache_write_1h": 1.0,
+      "over": {
+        "threshold": 272000,
+        "input": 2.0,
+        "output": 7.5,
+        "cache_read": 0.1,
+        "cache_write_5m": 2.0,
+        "cache_write_1h": 2.0
+      },
+      "fast": {
+        "input": 2.0,
+        "output": 10.0,
+        "cache_read": 0.1,
+        "cache_write_5m": 2.0,
+        "cache_write_1h": 2.0
+      },
+      "fast_over": {
+        "threshold": 272000,
+        "input": 4.0,
+        "output": 15.0,
+        "cache_read": 0.2,
+        "cache_write_5m": 4.0,
+        "cache_write_1h": 4.0
+      },
+      "source_url": "https://developers.openai.com/api/docs/pricing",
+      "checked_at": "2026-11-30",
+      "comment": "Vendor has no cache-write charge, so cache_write_5m and cache_write_1h equal the input price. fast = vendor Fast mode (stated in notes). Fast 2.00/10.00/0.10 (long 4.00/15.00/0.20). Flex and Batch 0.50/2.50/0.025 (long 1.00/3.75/0.05)."
+    },
+    "gpt-6.2-astra": {
+      "input": 8.0,
+      "output": 40.0,
+      "cache_read": 0.4,
+      "cache_write_5m": 8.0,
+      "cache_write_1h": 8.0,
+      "over": {
+        "threshold": 272000,
+        "input": 16.0,
+        "output": 60.0,
+        "cache_read": 0.8,
+        "cache_write_5m": 16.0,
+        "cache_write_1h": 16.0
+      },
+      "fast": {
+        "input": 16.0,
+        "output": 80.0,
+        "cache_read": 0.8,
+        "cache_write_5m": 16.0,
+        "cache_write_1h": 16.0
+      },
+      "fast_over": {
+        "threshold": 272000,
+        "input": 32.0,
+        "output": 120.0,
+        "cache_read": 1.6,
+        "cache_write_5m": 32.0,
+        "cache_write_1h": 32.0
+      },
+      "source_url": "https://developers.openai.com/api/docs/pricing",
+      "checked_at": "2026-11-30",
+      "comment": "Vendor has no cache-write charge, so cache_write_5m and cache_write_1h equal the input price. fast = vendor Fast mode (stated in notes). Fast 16/80/0.80 (long 32/120/1.60). Ultrafast (list) 48/240/2.40 (long 96/360/4.80). Batch 4/20/0.20. No Flex row."
+    },
+    "gpt-5.5": {
+      "input": 5.0,
+      "output": 30.0,
+      "cache_read": 0.5,
+      "cache_write_5m": 5.0,
+      "cache_write_1h": 5.0,
+      "over": {
+        "threshold": 272000,
+        "input": 10.0,
+        "output": 45.0,
+        "cache_read": 1.0,
+        "cache_write_5m": 10.0,
+        "cache_write_1h": 10.0
+      },
+      "fast": {
+        "input": 12.5,
+        "output": 75.0,
+        "cache_read": 1.25,
+        "cache_write_5m": 12.5,
+        "cache_write_1h": 12.5
+      },
+      "fast_over": {
+        "threshold": 272000,
+        "input": 25.0,
+        "output": 112.5,
+        "cache_read": 2.5,
+        "cache_write_5m": 25.0,
+        "cache_write_1h": 25.0
+      },
+      "source_url": "https://developers.openai.com/api/docs/pricing",
+      "checked_at": "2026-11-30",
+      "comment": "Vendor has no cache-write charge, so cache_write_5m and cache_write_1h equal the input price. fast = vendor Fast mode (2.5x; long-context fast row not stated, assumed the same 2.5x). Fast 12.50/75.00/1.25 (2.5x). Flex and Batch 2.50/15.00/0.25 (long 5.00/22.50/0.50) = 0.5x standard."
+    },
+    "gpt-5": {
+      "input": 1.25,
+      "output": 10.0,
+      "cache_read": 0.125,
+      "cache_write_5m": 1.25,
+      "cache_write_1h": 1.25,
+      "fast": {
+        "input": 2.5,
+        "output": 20.0,
+        "cache_read": 0.25,
+        "cache_write_5m": 2.5,
+        "cache_write_1h": 2.5
+      },
+      "source_url": "https://developers.openai.com/api/docs/pricing",
+      "checked_at": "2026-11-30",
+      "comment": "Vendor has no cache-write charge, so cache_write_5m and cache_write_1h equal the input price. fast = vendor Fast mode (stated in notes). Fast 2.50/20.00/0.25 (2x). No long-context tier listed."
+    },
+    "gpt-5.1-codex": {
+      "input": 1.25,
+      "output": 10.0,
+      "cache_read": 0.125,
+      "cache_write_5m": 1.25,
+      "cache_write_1h": 1.25,
+      "source_url": "https://developers.openai.com/api/docs/models/gpt-5.1-codex",
+      "checked_at": "2026-11-30",
+      "comment": "Vendor has no cache-write charge, so cache_write_5m and cache_write_1h equal the input price. Model page lists price but status Shut down; not in current pricing table. gpt-5.1 (non-codex) is same price on pricing page."
+    },
+    "gpt-5.3-codex": {
+      "input": 1.75,
+      "output": 14.0,
+      "cache_read": 0.175,
+      "cache_write_5m": 1.75,
+      "cache_write_1h": 1.75,
+      "fast": {
+        "input": 3.5,
+        "output": 28.0,
+        "cache_read": 0.35,
+        "cache_write_5m": 3.5,
+        "cache_write_1h": 3.5
+      },
+      "source_url": "https://developers.openai.com/api/docs/pricing",
+      "checked_at": "2026-11-30",
+      "comment": "Vendor has no cache-write charge, so cache_write_5m and cache_write_1h equal the input price. fast = vendor Fast mode (stated in notes). Only Codex-named model on current pricing page. Fast 3.50/28.00/0.35. Listed as already deprecated in Codex for ChatGPT sign-in (learn.chatgpt.com/docs/models). Added as reference, not requested by id."
+    },
+    "gemini-3.5-flash": {
+      "input": 0.75,
+      "output": 3.75,
+      "cache_read": 0.075,
+      "cache_write_5m": 0.75,
+      "cache_write_1h": 0.75,
+      "source_url": "https://aistudio.google.com/docs/pricing",
+      "checked_at": "2026-11-30",
+      "comment": "Vendor has no cache-write charge, so cache_write_5m and cache_write_1h equal the input price. gemini-3.5-flash endpoint now auto-routes to gemini-3.6-flash (deprecations page), so 3.6-flash price used. Output 3.75 (7.50 from 2027-01-01), cache read 0.075 (0.15 from 2027), cache storage $0.50/M tokens/hour (1.00 from 2027). From 2027-01-01 input 1.50. Priority: 1.35/6.75/0.135 (2.70/13.50/0.27 from 2027). No long-context tier. Page seen first 100k of 118k chars."
+    },
+    "gemini-3.1-pro": {
+      "input": 2.0,
+      "output": 12.0,
+      "cache_read": 0.2,
+      "cache_write_5m": 2.0,
+      "cache_write_1h": 2.0,
+      "over": {
+        "threshold": 200000,
+        "input": 4.0,
+        "output": 18.0,
+        "cache_read": 0.4,
+        "cache_write_5m": 4.0,
+        "cache_write_1h": 4.0
+      },
+      "source_url": "https://aistudio.google.com/docs/pricing",
+      "checked_at": "2026-11-30",
+      "comment": "Vendor has no cache-write charge, so cache_write_5m and cache_write_1h equal the input price. Page model name is gemini-3.1-pro-preview. Cache storage $4.50/M tokens/hour. Priority: 3.60/21.60/0.36 (<=200k), 7.20/32.40/0.72 (>200k), storage 8.10. Batch/Flex half of standard in/out."
+    },
+    "gemini-3.5-flash-lite": {
+      "input": 0.3,
+      "output": 2.5,
+      "cache_read": 0.03,
+      "cache_write_5m": 0.3,
+      "cache_write_1h": 0.3,
+      "source_url": "https://aistudio.google.com/docs/pricing",
+      "checked_at": "2026-11-30",
+      "comment": "Vendor has no cache-write charge, so cache_write_5m and cache_write_1h equal the input price. Extra reference, not requested. Storage $1.00/M tokens/hour. No long-context tier."
+    }
+  }
+}

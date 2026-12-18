@@ -94,6 +94,7 @@ class HarvestAccumulator:
         "markdown_path": "<abs path to .md file>",
         "sections": {
           "jira": [...],        // list of board dicts
+          "linear": [...],      // the owner's assigned Linear issues + comments waiting on him
           "calendar": [...],    // list of event-block strings per profile
           "slack": {...},       // {channel_name: [message strings]}
           "todo_p0": [...],     // open P0 lines from todo.md
@@ -119,6 +120,7 @@ class HarvestAccumulator:
         self.markdown_path = None
         self.sections = {
             "jira": [],
+            "linear": [],
             "calendar": [],
             "slack": {},
             "todo_p0": [],
@@ -143,6 +145,11 @@ class HarvestAccumulator:
         """Store Jira output as a compact list of lines (strip blank lines)."""
         if raw_text:
             self.sections["jira"] = [l for l in raw_text.splitlines() if l.strip()]
+
+    def set_linear(self, raw_text):
+        """Store the owner's Linear tasks + waiting comments as compact lines."""
+        if raw_text:
+            self.sections["linear"] = [l for l in raw_text.splitlines() if l.strip()]
 
     def add_calendar(self, profile, raw_text):
         """Append a calendar block per profile."""
@@ -612,6 +619,20 @@ def _main_logic(mode, dry_run=False):
     else:
         print("[2.5] Work Jira Sprints: SKIPPED (weekend)", flush=True)
 
+    # ── Step 2.6: the owner's Linear tasks (every day, weekends included) ──
+    # the owner 23 Nov 2026: "di daily update tolong cek juga tugas tugas di
+    # linear, jangan sampe ketinggalan". Assigned open issues plus comments
+    # waiting on him. Morning looks back 3 days so Monday covers the weekend.
+    print("[2.6] Linear: the owner's tasks...", flush=True)
+    linear_client_script = os.path.join(BASE_DIR, '.agent', 'skills', 'linear-connector', 'scripts', 'linear_client.py')
+    out = _step("Linear My Tasks", [
+        sys.executable, linear_client_script, 'my-tasks',
+        '--days', '3' if mode == 'morning' else '1'
+    ], timeout=90)
+    harvest.set_linear(out)
+    sections.append(f"## Linear: the owner's Tasks\n{out}\n")
+    write_output(sections, output_file)
+
     # ── Step 3: Calendar (default/Secondary) removed — Secondary archived, token expired ──
     # ── Step 4: Calendar (work) ─────────────────────────────────────
     print("[4] Calendar sweep (work)...", flush=True)
@@ -624,19 +645,42 @@ def _main_logic(mode, dry_run=False):
     write_output(sections, output_file)
 
     # ── Step 5: Work Slack (Married) ────────────────────────────────
+    # 17 Dec 2026: Slack comes from the mention ledger, not a channel skim. The
+    # skim read the last 5 to 10 messages of all ~410 conversations with no time
+    # window: 772 KB (about 190k tokens) per run, mostly weeks-old messages, and
+    # most of the 9.5-minute runtime. The ledger's */30 sweep already reads every
+    # joined conversation from a watermark, so `brief` hands over only what is
+    # new since the last briefing (mentions, thread replies, DMs, channel
+    # traffic) plus the open backlog: about 40 KB. DAILY_SLACK_SKIM=1 brings
+    # the old skim back for one run.
     work_token = get_skill_token('slack-connector')
-    print("[5a] Slack: listing Work channels...", flush=True)
-    if dry_run:
+    slack_skim = os.environ.get('DAILY_SLACK_SKIM') == '1'
+    if not slack_skim:
+        ledger_script = os.path.join(BASE_DIR, '.agent', 'skills', 'slack-tracker', 'scripts', 'mention_ledger.py')
+        print("[5a] Slack: mention ledger triage + brief...", flush=True)
+        # The hourly triage cron runs 05-15 UTC only, so a 09:00 WIB morning run
+        # would otherwise see the night's mentions untriaged.
+        _step("Slack mention triage", [sys.executable, ledger_script, 'triage', '--limit', '40'], timeout=600)
+        _step("Slack mention todo-sync", [sys.executable, ledger_script, 'todo-sync'], timeout=60)
+        out = _step("Slack brief", [sys.executable, ledger_script, 'brief', '--mark'], timeout=240)
+        harvest.sections["slack"] = {"brief": [l for l in out.splitlines() if l.strip()]}
+        sections.append(f"## Slack: Work (mention ledger brief)\n{out}\n")
+        write_output(sections, output_file)
+        out = ""                      # no channel list, so the skim below is skipped
+    else:
+        print("[5a] Slack: listing Work channels (DAILY_SLACK_SKIM=1)...", flush=True)
+    if slack_skim and dry_run:
         out = "- work-product (ID: DRY001)\n- b2c-superapp (ID: DRY002)\n- marketplace-general (ID: DRY003)"
         print(f"  ▸ Work Slack Channels... [DRY-RUN]", flush=True)
-    else:
+    elif slack_skim:
         out = run_step("Work Slack Channels", [
             sys.executable, work_slack_script,
             '--action', 'list_joined_channels', '--token', work_token or "",
             '--include-dms'
         ], timeout=SLACK_LIST_TIMEOUT)
-    sections.append(f"## Slack: Work (Married)\n```\n{out}\n```\n")
-    write_output(sections, output_file)
+    if slack_skim:
+        sections.append(f"## Slack: Work (Married)\n```\n{out}\n```\n")
+        write_output(sections, output_file)
 
     # Keep the name -> handle index current, so a draft written today can mention a
     # person who joined this week. Weekly, read-only, and never fatal to the sweep.

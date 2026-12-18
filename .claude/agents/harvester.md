@@ -2,6 +2,7 @@
 name: harvester
 description: Bulk read-and-extract agent for Phase-1 Harvest of weekly reports, PRDs, and briefings. Reads transcripts, MOMs, Dashboard sections, todo.md, Slack history and returns structured raw facts WITHOUT synthesis or prioritization. Use to keep the parent context lean during any gather-then-synthesize task.
 tools: ["Read", "Grep", "Glob", "Bash"]
+omitClaudeMd: true
 model: haiku
 effort: low
 maxTurns: 20

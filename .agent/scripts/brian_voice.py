@@ -22,9 +22,9 @@ VOICE_PATH = os.path.join(BASE_DIR, '.agent', 'skills', 'no-ai-slop', 'brian_voi
 FALLBACK = (
     "HOW OWNER WRITES ON SLACK\n"
     "His median Slack message is 61 characters and 75% are under 200. Write short. One "
-    "message, one thing. Lowercase is normal. Soften every ask with a sentence-final "
-    "'ya' (no question mark), a question, or 'right?'. 'ya?' with a question mark is only "
-    "for a yes/no confirmation, never on a statement or an instruction. Ask rather than "
+    "message, one thing. Lowercase is normal. Every ask is a question ('can you ...?') "
+    "or starts with 'please'. 'ya' means 'right?': only on a sentence that confirms a fact "
+    "or asks the reader to confirm one, never on a request, instruction or hand-over. Ask rather than "
     "instruct. No em-dash, no heading, no bold, no table, no sign-off, no closing recap."
 )
 

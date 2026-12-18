@@ -132,5 +132,24 @@ def find_card(ref, cards=None):
     hits = [c for c in cards if c["session_id"].startswith(ref) or c.get("short_id") == ref]
     return hits[0] if len(hits) == 1 else None
 
+def find_card_fast(ref, workspace=None):
+    """find_card(ref) without opening every card: <ref>.json first, then only the files
+    whose name starts with ref. Card files are named <session_id>.json and a short id is
+    always an id prefix, so the answer is the same as find_card(ref). Used by SessionStart
+    hooks, where loading all 1,600+ cards hit the 10s timeout on Windows (RUST-9)."""
+    ref = (ref or "").strip()
+    if not ref or not re.fullmatch(r"[A-Za-z0-9-]+", ref):
+        return None
+    d = card_dir(workspace)
+    c = read_json(d / (ref + ".json"))
+    if isinstance(c, dict) and c.get("session_id") == ref:
+        return c
+    hits = []
+    for p in d.glob(ref + "*.json"):
+        c = read_json(p)
+        if isinstance(c, dict) and str(c.get("session_id") or "").startswith(ref):
+            hits.append(c)
+    return hits[0] if len(hits) == 1 else None
+
 def card_is_live(card):
     return bool(card) and card.get("status") in ("active", "waiting_on_user")

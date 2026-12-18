@@ -58,6 +58,8 @@ The caller provides: the draft text, the draft type (PRD / MOM / Slack / weekly 
 
 8. **AI slop (messages addressed to a person only: Slack, email, doc/Jira comment, chase note)**: the draft should already have passed `.agent/skills/no-ai-slop/answer_budget.md` and then `SKILL.md` before reaching you. Flag anything that survived, quoting the line: an opener that restates the question, a sentence describing how the answer was found, a closing recap, a bullet list that is one answer broken into pieces, throat-clearing openers, binary contrasts ("it's not X, it's Y"), importance puffery, weasel attribution ("the team agreed", "per discussion"), fake-profound closing lines, summary-recap endings, and bullet lists standing in for one sentence of ask. **Quote-the-line gate applies.** Report as `[minor] ai-slop: "<quoted sentence>" - <pattern name>.` Also report the word count against the ceiling for that channel (Slack 80, email 150, comment 60, chase note 40; quotes, code blocks and tables excluded) as `[minor] over-budget: <n> words against <ceiling>.` Do not apply this check to PRDs, MOMs, weekly reports, or LinkedIn posts.
 
+9. **Internal codes (every draft read by someone other than the owner: deck, weekly report, Slack, email, MOM, artifact)**: raise each ledger id (`COM-`, `DEC-`, `WAIT-`), Fathom recording id, and, unless the audience is engineers working the tickets, each ticket number (`W1-1988`, `ABC-123`, `ABC-123`), quoting the line. The reader cannot decode them (10 Dec 2026: the F-Team deck passed review with 40+ and the owner had to stop it). Report as `[blocker] internal-code: "<quoted line>" - say what the item is, owner and status; link the ticket on the words if needed.` A ticket URL behind words is fine.
+
 ## Output format
 
 ```

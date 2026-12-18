@@ -62,7 +62,9 @@ def load_harvest(path):
     metrics = {
         # keyword -> (metric value or None if unknowable, description)
         'p0': (len(sections.get('todo_p0') or []), 'sections.todo_p0'),
-        'channel': (len(slack), 'slack channels harvested'),
+        # Since 17 Dec 2026 the runner hands over one ledger brief, not one entry
+        # per channel, so a channel count is unknowable from the harvest.
+        'channel': (None if 'brief' in slack else len(slack), 'slack channels harvested'),
         'error': (len((harvest.get('meta') or {}).get('step_errors') or []),
                   'meta.step_errors'),
     }
@@ -167,11 +169,35 @@ def check_counts(briefing_lines, metrics, results):
                     results.append(('MISMATCH',
                                     claim + f' | {desc} = {actual}, briefing says {claimed}'))
 
+# A pending claim needs a record id AND a probe verdict on the same line
+# (status_claim_check.py). 30 Nov 2026: weekly planning called three delivered
+# items open with no probe.
+PENDING_RE = re.compile(
+    r'not sent|nobody replied|no reply|still open|pending|belum dikirim|belum dibalas|masih terbuka',
+    re.IGNORECASE)
+REC_ID_RE = re.compile(r'\b(?:COM|WAIT|DEC)-\d{1,5}\b')
+VERDICT_RE = re.compile(r'\b(?:OPEN|LIKELY_DONE|ANSWERED|UNVERIFIED|CLOSED)\b')
+
+def check_pending_claims(briefing_lines, results):
+    for n, line in enumerate(briefing_lines, 1):
+        if not PENDING_RE.search(line):
+            continue
+        has_id, has_verdict = REC_ID_RE.search(line), VERDICT_RE.search(line)
+        if has_id and has_verdict:
+            continue
+        missing = ' and '.join(x for x, ok in (('a record id (COM-/WAIT-/DEC-)', has_id),
+                                               ('a probe verdict (OPEN/LIKELY_DONE/ANSWERED/UNVERIFIED/CLOSED)', has_verdict))
+                               if not ok)
+        results.append(('UNPROBED',
+                        f'line {n} claims pending without {missing}; run status_claim_check.py: '
+                        f'{line.strip()[:100]}'))
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--briefing', required=True, help='briefing markdown file')
-    parser.add_argument('--harvest', required=True,
-                        help='harvest sidecar JSON (_temp/harvest_<mode>_<date>.json)')
+    parser.add_argument('--harvest', default=None,
+                        help='harvest sidecar JSON (_temp/harvest_<mode>_<date>.json); '
+                             'omit to run only the pending-claim check')
     parser.add_argument('--quiet-ok', action='store_true',
                         help='suppress OK lines, print only MISMATCH/UNVERIFIED')
     args = parser.parse_args()
@@ -180,14 +206,16 @@ def main():
         briefing_text = f.read()
     briefing_lines = briefing_text.splitlines()
 
-    harvest, corpus, corpus_lines, metrics = load_harvest(args.harvest)
-
     results = []
-    check_ticket_keys(briefing_text, corpus, results)
-    check_dates(briefing_lines, corpus, corpus_lines, results)
-    check_counts(briefing_lines, metrics, results)
+    harvest = {}
+    if args.harvest:
+        harvest, corpus, corpus_lines, metrics = load_harvest(args.harvest)
+        check_ticket_keys(briefing_text, corpus, results)
+        check_dates(briefing_lines, corpus, corpus_lines, results)
+        check_counts(briefing_lines, metrics, results)
+    check_pending_claims(briefing_lines, results)
 
-    counts = {'OK': 0, 'MISMATCH': 0, 'UNVERIFIED': 0}
+    counts = {'OK': 0, 'MISMATCH': 0, 'UNVERIFIED': 0, 'UNPROBED': 0}
     for verdict, detail in results:
         counts[verdict] += 1
         if verdict == 'OK' and args.quiet_ok:
@@ -195,7 +223,7 @@ def main():
         print(f'[{verdict}] {detail}')
 
     print(f"\nSummary: {counts['OK']} OK, {counts['MISMATCH']} MISMATCH, "
-          f"{counts['UNVERIFIED']} UNVERIFIED "
+          f"{counts['UNVERIFIED']} UNVERIFIED, {counts['UNPROBED']} UNPROBED "
           f"(briefing={args.briefing}, harvest mode={harvest.get('mode')}, "
           f"date={harvest.get('date')})")
     if counts['MISMATCH']:

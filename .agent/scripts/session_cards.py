@@ -106,11 +106,27 @@ def read_card(path: Path) -> dict | None:
         return None
     return c if isinstance(c, dict) and c.get("session_id") else None
 
-def load_cards(workspace=None, cards_dir: Path | None = None) -> list[dict]:
+def load_cards(workspace=None, cards_dir: Path | None = None,
+               modified_within_hours: float | None = None) -> list[dict]:
+    """Readable cards, newest activity first.
+
+    modified_within_hours skips card files whose mtime is older than that without opening
+    them. last_active_at only moves when the file is rewritten, so an activity filter of N
+    hours never needs a file older than N hours. The SessionStart hook uses this: opening
+    all 1,600+ cards made it hit its 10s timeout on Windows (RUST-9, 8 Dec 2026). On
+    Windows the mtime comes with the directory listing, so skipping costs no file access.
+    """
     d = cards_dir or card_dir(workspace)
     if not d.is_dir():
         return []
-    cards = [c for c in (read_card(p) for p in d.glob("*.json")) if c]
+    if modified_within_hours is None:
+        paths = d.glob("*.json")
+    else:
+        cutoff = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=modified_within_hours)).timestamp()
+        with os.scandir(d) as it:
+            paths = [Path(e.path) for e in it
+                     if e.name.endswith(".json") and e.is_file() and e.stat().st_mtime >= cutoff]
+    cards = [c for c in (read_card(p) for p in paths) if c]
     cards.sort(key=lambda c: c.get("last_active_at") or "", reverse=True)
     return cards
 
@@ -126,7 +142,8 @@ def write_card(card: dict, workspace=None, cards_dir: Path | None = None) -> Pat
 
 def matches(c: dict, needle: str) -> bool:
     hay = " ".join([c.get("spoken_name", ""), c.get("purpose", ""), *c.get("nodes", []), *c.get("ledger_ids", []),
-                    *(o.get("label", "") + " " + o.get("url", "") for o in c.get("outputs", []))])
+                    *(o if isinstance(o, str) else (o.get("label", "") + " " + o.get("url", ""))
+                      for o in c.get("outputs", []) if isinstance(o, (str, dict)))])
     return needle.lower() in hay.lower()
 
 def find_card(ref: str, cards: list[dict]) -> dict | None:

@@ -73,7 +73,7 @@ LEVELS = ('P1', 'P2', 'P3', 'P4')
 STEP_DAYS = (14, 30)          # silent this long -> one level down per threshold passed
 REVIEW_DAYS = 30              # silent this long, not exempt -> Saturday review
 DUE_SOON_DAYS = 7
-VIP = {'YourManager-Teammate', 'u08fvmp2gkw', 'Teammate-Teammate-Teammate', 'Teammate-Teammate', 'Teammate', 'usu5yjhnd'}
+VIP = {'YourManager-Teammate', 'u08fvmp2gkw', 'teammate', 'teammate', 'Teammate', 'usu5yjhnd'}
 ID_RE = re.compile(r'\b(?:COM|WAIT|DEC)-\d{4}\b')
 SLACK_RE = re.compile(r'archives/([A-Z0-9]+)/p(\d{10})(\d{6})(?:[^\s]*?thread_ts=(\d+\.\d+))?')
 

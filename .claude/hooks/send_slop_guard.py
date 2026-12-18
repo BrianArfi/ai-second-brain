@@ -159,10 +159,10 @@ VOICE_STRUCTURE = [
     (re.compile(r'(?m)^\s{0,3}\*[^*\n]{1,60}\*\s*:'), 'a bold label opening a paragraph'),
 ]
 
-# The softener is bare "ya". "ya?" asks the recipient to confirm something, so it belongs
-# only on a sentence whose whole point is a yes/no confirmation. Warn on every one and let
-# the writer keep it when the sentence really is asking; a wrong one reads as unsure.
-YA_QUESTION = re.compile(r'(?i)(?<![\w\'])ya\s*\?')
+# "ya" means "right?" (the owner, 24 Nov 2026): it belongs only on a sentence that confirms a
+# fact or asks the reader to confirm one. On a request ("can you ... ya") it is wrong: the
+# request ends with "?" instead. Warn on a request sentence that ends in ya / ya?.
+YA_ON_REQUEST = re.compile(r"(?im)\b(can|could|would|will) (you|someone|we|your)\b[^.?!\n]{0,240}?\bya\s*\??\s*$|\b(please|pls)\b[^.?!\n]{0,240}?\bya\s*\??\s*$")
 
 # The extra sentence. 31 of 150 draft corrections between 10 Aug and 27 Sep 2026 were
 # the owner cutting one added line: an offer, pressure that re-cites an old open item, or a
@@ -200,10 +200,9 @@ def voice_notes(text, command):
     for rx, label in VOICE_STRUCTURE:
         if rx.search(text):
             notes.append(label)
-    if YA_QUESTION.search(text):
-        notes.append('"ya?" - the softener is bare "ya" with no question mark. Keep the '
-                     'question mark only if that sentence is asking for a yes/no '
-                     'confirmation, otherwise drop it')
+    if YA_ON_REQUEST.search(text):
+        notes.append('"ya" on a request - "ya" means "right?" and only confirms a fact. '
+                     'End a request with "?" instead ("can you check X?")')
     bullets = len(re.findall(r'(?m)^\s{0,3}[-*•]\s+\S', text))
     if bullets >= 3:
         notes.append('%d bullets (he uses a list in 8%% of messages, and only for '

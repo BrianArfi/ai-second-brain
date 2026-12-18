@@ -746,7 +746,7 @@ def find_dm(token, user_ids):
     )
     return False
 
-def post_message(token, channel_id, text, thread_ts=None, unfurl=False, allow_split=False, broadcast=False):
+def post_message(token, channel_id, text, thread_ts=None, unfurl=False, allow_split=False, broadcast=False, post_at=None):
     """
     Posts a message to a channel (or as a thread reply when thread_ts is set),
     automatically resolving @usernames to <@ID>. Prints the permalink on success.
@@ -793,6 +793,19 @@ def post_message(token, channel_id, text, thread_ts=None, unfurl=False, allow_sp
     if not unfurl:
         params["unfurl_links"] = "false"
         params["unfurl_media"] = "false"
+    if post_at is not None:
+        # Scheduled send (chat.scheduleMessage), same gates and same token as a post.
+        # Slack delivers it at post_at; there is no permalink until then.
+        params["post_at"] = str(int(post_at))
+        response = make_slack_request("chat.scheduleMessage", token, params)
+        if not response.get("ok"):
+            print(f"Error scheduling message: {response.get('error')}", file=sys.stderr)
+            return False
+        import datetime as _dt
+        _when = _dt.datetime.fromtimestamp(int(response.get("post_at", post_at)), _dt.timezone(_dt.timedelta(hours=7)))
+        print(f"Message scheduled for {_when.strftime('%a %d %b %Y %H:%M')} WIB")
+        print(f"Scheduled message id: {response.get('scheduled_message_id')} channel: {response.get('channel', channel_id)}")
+        return True
     response = make_slack_request("chat.postMessage", token, params)
     if not response.get("ok"):
         print(f"Error posting message: {response.get('error')}", file=sys.stderr)
@@ -804,7 +817,22 @@ def post_message(token, channel_id, text, thread_ts=None, unfurl=False, allow_sp
         pl = make_slack_request("chat.getPermalink", token, {"channel": ch, "message_ts": ts})
         if pl.get("ok"):
             print(f"Permalink: {pl.get('permalink')}")
+        _log_sent(ch, ts, text, thread_ts, pl.get("permalink") if pl.get("ok") else "")
     return True
+
+def _log_sent(channel, ts, text, thread_ts, permalink):
+    """Record a send in journal/state/sent_log.jsonl (Work workspace token path
+    only; the secondary workspace has its own client). Never breaks a send:
+    sent_log.append swallows its own errors and so does this wrapper."""
+    try:
+        import sent_log
+        sent_log.append([{
+            "ts": ts, "channel": channel, "channel_name": "",
+            "thread_ts": thread_ts or None, "permalink": permalink or "",
+            "text": text, "source": "slack_client",
+        }])
+    except Exception as exc:  # noqa: BLE001
+        print(f"  ! sent_log skipped: {exc}", file=sys.stderr)
 
 def update_message(token, channel_id, message_ts, text, unfurl=False, allow_split=False):
     """
@@ -998,6 +1026,7 @@ def main():
     parser.add_argument("--ts", dest="message_ts", help="Timestamp of the message to edit (update action).")
     parser.add_argument("--broadcast", action="store_true", help="With --thread-ts: also send the reply to the channel (Slack's 'Also send to #channel').")
     parser.add_argument("--text-file", dest="text_file", help="Read post text from a file instead of --text (avoids shell escaping).")
+    parser.add_argument("--post-at", dest="post_at", help="post action only: schedule the message instead of sending now (Slack chat.scheduleMessage). ISO time read in Asia/Jakarta (e.g. 2026-12-07T13:00) or a unix epoch. Must be in the future, at most 120 days out.")
     parser.add_argument("--unfurl", action="store_true", help="Enable link/media unfurling on post (default: off).")
     parser.add_argument("--allow-split", dest="allow_split", action="store_true", help="Send a message longer than Slack's 4000-character limit and accept Slack breaking it into several messages at a point it picks. Off by default: the break usually lands mid-sentence.")
     parser.add_argument("--approved", action="store_true", help="Confirm the owner has explicitly approved this specific send before it goes out. Required for post/upload/invite; there is no environment override.")
@@ -1130,7 +1159,20 @@ def main():
             print("Error: --channel and (--text or --text-file) are required for post action.", file=sys.stderr)
             sys.exit(1)
         require_send_approval("post a Slack message", args.approved)
-        post_message(token, args.channel, text, thread_ts=args.thread_ts, unfurl=args.unfurl, allow_split=args.allow_split, broadcast=args.broadcast)
+        post_at = None
+        if args.post_at:
+            import datetime as _dt, time as _time
+            if args.post_at.isdigit():
+                post_at = int(args.post_at)
+            else:
+                _t = _dt.datetime.fromisoformat(args.post_at)
+                if _t.tzinfo is None:
+                    _t = _t.replace(tzinfo=_dt.timezone(_dt.timedelta(hours=7)))
+                post_at = int(_t.timestamp())
+            if post_at <= _time.time() + 60:
+                print("Error: --post-at must be at least one minute in the future.", file=sys.stderr)
+                sys.exit(1)
+        post_message(token, args.channel, text, thread_ts=args.thread_ts, unfurl=args.unfurl, allow_split=args.allow_split, broadcast=args.broadcast, post_at=post_at)
     elif args.action == "update":
         text = args.text
         if args.text_file:

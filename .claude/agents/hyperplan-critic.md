@@ -2,6 +2,7 @@
 name: hyperplan-critic
 description: Read-only adversarial critic for /hyperplan. Given a target (plan, decision, or draft) and ONE lens, reads the target and returns its strongest attacks from that lens only. Hostile by design; returns attacks, not praise. Never writes, never decides.
 tools: ["Read", "Grep", "Glob", "Bash"]
+omitClaudeMd: true
 model: sonnet
 effort: high
 ---

@@ -620,7 +620,10 @@ def adapter_linear(out, days):
 # ------------------------------------------------------------------ GitHub --
 
 def adapter_github(out, days):
-    r = subprocess.run(['gh', 'search', 'prs', '--review-requested=@me', '--state=open',
+    # Only PRs where the owner himself is a requested reviewer. --review-requested=@me
+    # also matches requests to a team he is in (work-gitops CODEOWNERS asks the
+    # managers team on every staging deploy), which made noise (the owner, 6 Dec 2026).
+    r = subprocess.run(['gh', 'search', 'prs', 'user-review-requested:@me', '--state=open',
                         '--json', 'url,title,author,updatedAt,repository', '--limit', '30'],
                        capture_output=True, text=True, timeout=60)
     if r.returncode != 0:

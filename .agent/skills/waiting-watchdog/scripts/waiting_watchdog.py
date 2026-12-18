@@ -60,6 +60,17 @@ PEOPLE_PATH = os.path.join(BASE_DIR, 'journal', 'state', 'people.json')
 sys.path.insert(0, os.path.join(BASE_DIR, '.agent', 'scripts'))
 from work_tree import UNFILED, UnknownNode, resolve_or_die  # noqa: E402
 
+def _event(kind, it, summary=''):
+    """Append one work-tree history row (node_events.py). Never raises."""
+    try:
+        import node_events
+        link = (it.get('source') or {}).get('permalink', '') if isinstance(it.get('source'), dict) else ''
+        node_events.append(it.get('node') or UNFILED, kind, it.get('id', ''),
+                           summary or f"{it.get('owner', '')}: {it.get('what', '')}", link,
+                           'waiting_watchdog.py')
+    except Exception:  # noqa: BLE001
+        pass
+
 DROPPED_RETENTION_DAYS = 14      # prune answered/dropped after this
 API_PAUSE = 0.15
 
@@ -314,6 +325,7 @@ def cmd_add(args):
         'notified_at': None,
     }
     save_state(state)
+    _event('add', state['items'][item_id])
     print(f'added: {item_id} - waiting on {args.owner} for "{args.what}" (SLA {args.sla_hours}h)')
 
 def prune(state):
@@ -575,6 +587,7 @@ def cmd_close(args):
     if getattr(args, 'note', None):
         it['close_note'] = args.note
     save_state(state)
+    _event('close', it, f"closed: {it.get('owner', '')}: {it.get('what', '')} | {getattr(args, 'note', None) or ''}")
     print(f'closed: {args.item_id}')
 
 def cmd_drop(args):
@@ -586,6 +599,7 @@ def cmd_drop(args):
     if getattr(args, 'note', None):
         it['close_note'] = args.note
     save_state(state)
+    _event('drop', it, f"dropped: {it.get('owner', '')}: {it.get('what', '')}")
     print(f'dropped: {args.item_id}')
 
 def cmd_set_done(args):
@@ -609,6 +623,7 @@ def cmd_touch(args):
     now = time.time()
     it.update(since=now, last_nudge_at=now, status='open', breached_at=None, needs_escalation=False)
     save_state(state)
+    _event('touch', it, f"nudge sent to {it.get('owner', '')}: {it.get('what', '')}")
     print(f'touched (nudge sent, SLA clock reset): {args.item_id}')
 
 def cmd_reopen(args):

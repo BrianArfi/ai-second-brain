@@ -170,6 +170,11 @@ def content_flags(abspath):
     text = blob.decode('utf-8', 'replace')
     return [r.pattern for r in SECRET_CONTENT_RES if r.search(text)]
 
+# Written by cron on the WSL host. A Windows copy of these is always the older one.
+WSL_OWNED = ('journal/state/', 'journal/master_followup_tracker.md',
+             'journal/fathom_registry.json', 'meeting-recorder/state.json',
+             'meeting-recorder/scratch/')
+
 def classify(entries):
     """Split the dirty tree into what to commit and what to leave, with a reason
     for every exclusion. Nothing is dropped silently."""
@@ -178,6 +183,9 @@ def classify(entries):
         deleted = 'D' in code
         abspath = os.path.join(BASE_DIR, path)
 
+        if os.name == 'nt' and path.startswith(WSL_OWNED):
+            skipped.append((path, 'owned by the WSL host'))
+            continue
         if NOISE_RE.search(path):
             skipped.append((path, 'transient/regenerable'))
             continue
@@ -325,6 +333,10 @@ def do_sync(reason='', dry_run=False, do_push=True, verbose=True):
         return res
     if mid_operation():
         res['note'] = 'rebase/merge in progress; left uncommitted'
+        return res
+
+    if LS.unmerged_paths():
+        res['error'] = 'unmerged files; refusing to commit conflict markers'
         return res
 
     entries, err = porcelain()

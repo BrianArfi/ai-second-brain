@@ -77,7 +77,7 @@ threads the owner posted in, Jira, and Doc comments are adapters now, not extras
    ```
 
    `journal/sweep/latest/report.md` is now ranked: `blocking_someone` and `needs_decision` first, VIPs (YourManager,
-   Teammate, Teammate) first within that, then age. Items older than 7 days sit in a
+   Teammate) first within that, then age. Items older than 7 days sit in a
    collapsed "Older" list; the filtered-out list names the rule behind every drop.
 
 2. **Check the filtered-out list for a false drop** before writing notes. If a

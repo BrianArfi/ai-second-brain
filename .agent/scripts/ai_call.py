@@ -37,9 +37,11 @@ import argparse
 import glob
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
+import tempfile
 import sys
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -105,6 +107,29 @@ DEFAULT_MODEL = "sonnet"
 # `--task ping` with no prompt: the cheapest end-to-end proof that SOME backend
 # answers on this machine.
 PING_PROMPT = "Reply with exactly the word pong."
+
+# Mode ringan untuk panggilan `claude -p` yang cuma butuh jawaban teks (hakim cron).
+# Flag opsional, default MATI. Satu baris untuk balik: LEAN_DEFAULT = False.
+# Override per proses: env AI_CALL_LEAN=1 / 0. Caller bisa paksa lewat run(lean=...)
+# atau `--lean` / `--no-lean` di CLI. Tanpa tool, tanpa MCP/skill/hook/CLAUDE.md,
+# tanpa simpan sesi, system prompt sendiri (konteks tetap sekitar 1 ribu token,
+# bukan 62 ribu). Flag diverifikasi ada di `claude --help` 2.1.316.
+LEAN_DEFAULT = False
+LEAN_SYSTEM = ("Kamu hakim mekanis. Jawab persis sesuai format yang diminta di pesan "
+               "pengguna, tanpa penjelasan tambahan, tanpa tool.")
+LEAN_FLAGS = ["--safe-mode", "--strict-mcp-config", "--disable-slash-commands",
+              "--tools", "", "--no-session-persistence"]
+
+def lean_enabled(lean=None):
+    """Explicit argument wins, then env AI_CALL_LEAN, then LEAN_DEFAULT."""
+    if lean is not None:
+        return bool(lean)
+    env = os.environ.get("AI_CALL_LEAN", "").strip().lower()
+    if env in ("1", "true", "yes", "on"):
+        return True
+    if env in ("0", "false", "no", "off"):
+        return False
+    return LEAN_DEFAULT
 
 # ---------- backend resolution ----------
 
@@ -240,7 +265,7 @@ def _normalize(task, model):
 # ---------- planning ----------
 
 def plan(prompt, task=None, model=None, output_format=None, allowed_tools=None,
-         timeout=180, pin_model=True, require_tools=False):
+         timeout=180, pin_model=True, require_tools=False, lean=None):
     """Resolve which backend runs this prompt and with what argv.
 
     Returns a dict, never raises:
@@ -287,7 +312,10 @@ def plan(prompt, task=None, model=None, output_format=None, allowed_tools=None,
             argv += ["--model", model]
         if output_format:
             argv += ["--output-format", output_format]
-        if allowed_tools:
+        # lean hanya untuk jawaban teks: kalau caller butuh tool, abaikan lean.
+        if lean_enabled(lean) and not allowed_tools and not require_tools:
+            argv += LEAN_FLAGS + ["--system-prompt", LEAN_SYSTEM]
+        elif allowed_tools:
             argv += ["--allowedTools", allowed_tools]
         return {"backend": "claude", "argv": argv, "model": model, "task": task,
                 "parent_timeout": parent_timeout("claude", timeout, task),
@@ -337,7 +365,7 @@ def sentinel(task, claude_fallback, note="", tried=None):
 
 def run(prompt, task=None, model=None, timeout=180, output_format=None,
         allowed_tools=None, cwd=None, env=None, pin_model=True,
-        grace=DEFAULT_GRACE, require_tools=False):
+        grace=DEFAULT_GRACE, require_tools=False, lean=None):
     """Run one call synchronously. Returns (ok, text, meta); never raises.
 
     On ok the text is the model's answer (still wrapped when output_format is
@@ -354,7 +382,7 @@ def run(prompt, task=None, model=None, timeout=180, output_format=None,
     require_tools=True refuses a tool-less backend outright; see plan()."""
     p = plan(prompt, task=task, model=model, output_format=output_format,
              allowed_tools=allowed_tools, timeout=timeout, pin_model=pin_model,
-             require_tools=require_tools)
+             require_tools=require_tools, lean=lean)
     meta = {"backend": p["backend"], "model": p["model"], "task": p["task"],
             "note": p["note"], "returncode": None}
     if p["backend"] == "none":
@@ -366,7 +394,9 @@ def run(prompt, task=None, model=None, timeout=180, output_format=None,
                                              p.get("parent_timeout") or 0)
     meta["ceiling"] = ceiling
     try:
-        r = subprocess.run(p["argv"], cwd=cwd or REPO_ROOT, capture_output=True,
+        lean_on = p["backend"] == "claude" and "--safe-mode" in p["argv"]
+        r = subprocess.run(p["argv"], cwd=cwd or (tempfile.gettempdir() if lean_on else REPO_ROOT),
+                           capture_output=True,
                            text=True, timeout=ceiling,
                            env=env if env is not None else child_env())
     except subprocess.TimeoutExpired:
@@ -391,11 +421,35 @@ def run(prompt, task=None, model=None, timeout=180, output_format=None,
         return False, "", meta
     if r.returncode != 0:
         meta["reason"] = "exit %s" % r.returncode
+        # 17 Dec 2026: the WSL Claude account hit its 5-hour limit and every
+        # unattended caller (Slack triage among them) failed with "exit 1" until
+        # the reset. A text-only call can run on agy-bridge instead, so retry once
+        # there. Calls that need tools still fail: agy runs with no tool access.
+        if (p["backend"] == "claude" and USAGE_LIMIT_RE.search(out + " " + meta["stderr"])
+                and not allowed_tools and not require_tools and agy_available()):
+            meta["reason"] = "claude usage limit"
+            argv = [sys.executable, AGY_RUN, "--task", p["task"], "--prompt", prompt,
+                    "--timeout", str(int(timeout))]
+            try:
+                r2 = subprocess.run(argv, cwd=cwd or REPO_ROOT, capture_output=True, text=True,
+                                    timeout=max(ceiling, parent_timeout("agy", timeout, p["task"])),
+                                    env=env if env is not None else child_env())
+            except (subprocess.TimeoutExpired, OSError) as e:
+                meta["reason"] += "; agy retry failed: %s" % type(e).__name__
+                return False, out, meta
+            out2 = (r2.stdout or "").strip()
+            if r2.returncode == 0 and out2:
+                meta.update(backend="agy", returncode=0, reason="",
+                            note="claude usage limit, answered by agy-bridge")
+                return True, out2, meta
+            meta["reason"] += "; agy retry exit %s" % r2.returncode
         return False, out, meta
     if not out:
         meta["reason"] = "empty output"
         return False, "", meta
     return True, out, meta
+
+USAGE_LIMIT_RE = re.compile(r"hit your .{0,20}limit|usage limit|rate.limit", re.I)
 
 # ---------- CLI ----------
 
@@ -412,6 +466,10 @@ def main():
     ap.add_argument("--require-tools", action="store_true",
                     help="the prompt cannot be satisfied without tools (e.g. it must "
                          "write a file); refuse a sandboxed tool-less backend")
+    ap.add_argument("--lean", dest="lean", action="store_true", default=None,
+                    help="claude -p ringan: --safe-mode, tanpa tool/MCP/skill, system prompt sendiri")
+    ap.add_argument("--no-lean", dest="lean", action="store_false",
+                    help="paksa harness penuh walau LEAN_DEFAULT/AI_CALL_LEAN nyala")
     ap.add_argument("--timeout", type=int, default=180)
     ap.add_argument("--plan", action="store_true",
                     help="print the resolved backend + argv, run nothing")
@@ -434,7 +492,7 @@ def main():
     if args.plan:
         p = plan(prompt, task=args.task, model=args.model,
                  output_format=args.output_format, allowed_tools=args.allowed_tools,
-                 timeout=args.timeout, require_tools=args.require_tools)
+                 timeout=args.timeout, require_tools=args.require_tools, lean=args.lean)
         print("backend=%s task=%s model=%s parent_timeout=%ss"
               % (p["backend"], p["task"], p["model"], p.get("parent_timeout")))
         print("note=%s" % p["note"])
@@ -444,7 +502,7 @@ def main():
     ok, text, meta = run(prompt, task=args.task, model=args.model,
                          timeout=args.timeout, output_format=args.output_format,
                          allowed_tools=args.allowed_tools,
-                         require_tools=args.require_tools)
+                         require_tools=args.require_tools, lean=args.lean)
     if ok:
         sys.stderr.write("[ai-call] answered by %s (%s)\n" % (meta["backend"], meta["model"]))
         print(text)

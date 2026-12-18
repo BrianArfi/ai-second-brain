@@ -26,6 +26,10 @@ The runner puts a `⏭️ Carry-over` section at the top of [daily_update_mornin
 
 On 5 Oct 2026 the morning update missed Palak's marketplace mapping (`WAIT-0930`), due that day for Teammate's review the next day, through all three gaps at once. the owner had to ask why it was forgotten.
 
+## Status Claims Need A Probe (mandatory, added 30 Nov 2026)
+
+Before the briefing lists any item as pending, open, "not sent" or "no reply", run `python3 .agent/scripts/status_claim_check.py <ids>` on its COM-/WAIT-/DEC- ids and print the verdict (OPEN, LIKELY_DONE, CANDIDATE, ANSWERED, UNVERIFIED, CLOSED) next to the item. LIKELY_DONE, ANSWERED and CLOSED items are shown as such, not as open. CANDIDATE is a possible delivery the owner has not confirmed: show it as "candidate, needs the owner to confirm". A probe that cannot run gives UNVERIFIED, never open. A draft file under `journal/drafts/` is never a status source. Run `python3 .agent/scripts/verify_briefing_numbers.py --briefing <file>` and fix every UNPROBED line.
+
 ## Calendar-Driven Meeting Prep (mandatory)
 
 The day is built around meetings, so the calendar is a first-class source, not an afterthought.
@@ -46,9 +50,9 @@ the owner acts off email too, so sweep it every morning.
 
 ## Mention Ledger, DM Sweep & Prior-Day Backfill (mandatory)
 
-The channel skim (5 msgs/channel) misses DM threads and old-thread replies. The **Mention Ledger** (`.agent/skills/slack-tracker/scripts/mention_ledger.py`, cron `*/30`) is the mechanical safety net for both. Every morning:
+The **Mention Ledger** (`.agent/skills/slack-tracker/scripts/mention_ledger.py`, cron `*/30`) is the only Slack input. Since 17 Dec 2026 the runner no longer skims 410 channels (772 KB, about 190k tokens); it runs `triage`, `todo-sync` and `brief --mark` and puts the brief in `sections.slack.brief` (about 40 KB). Every morning:
 
-0. **Run the ledger first**: `python3 .agent/skills/slack-tracker/scripts/mention_ledger.py report` → embed the "🔴 Waiting on your reply" list in the briefing verbatim (priority/YourManager items on top, with age + permalink). Then `... classify` to GLM-triage the channel digest and fold `needs_reply`/`action_item` results into the day's signal. The ledger is the source of truth for unanswered mentions — do NOT re-derive them from raw channel dumps.
+0. **Use the Slack brief from the harvest, do not call Slack again.** It lists every mention, thread reply and DM since the last briefing (grouped by channel, with verdict, action and link), the older open backlog, and channel traffic without a mention. In the briefing: list EVERY item under "New, still open" (one line each, YourManager and access items first), then the "Older, still on the owner" items as one line each or, past 20, the 🔥 ones plus a count. Never pick a handful by hand (the owner 17 Dec: mentions in channels and threads went missing that way). Channel traffic only feeds the day's signal. The ledger is the source of truth for unanswered mentions; do NOT re-derive them from raw channel dumps. `DAILY_SLACK_SKIM=1` brings the old skim back for one run.
    - **Stale-status guard (mandatory since 28 Sep 2026, the owner's correction):** an item is "unanswered" only if no signal shows the owner already handled it. The runner's `[10.9]` step already runs the calendar RSVP cross-check. Before surfacing ANY individual "waiting on your reply" thread, verify it: `python3 .agent/scripts/unanswered_status_check.py thread --channel <id> --ts <ts>` (exit 0 = HANDLED, drop the line; exit 1 = genuinely open). Same rule applies to invite-type asks: never write "belum dijawab" for an event whose `responseStatus` for the owner is accepted or declined.
 0a. **Access requests are their own pass, and they are not optional.** `mention_ledger.py report` now prints a 🔑 block above everything else; embed it verbatim, oldest first. Then read `journal/state/access_requests.json` (hourly cron snapshot) for the **Google Drive share requests**, which arrive by email and never appear in Slack at all. Refresh it by hand with `python3 .agent/skills/access-watch/scripts/access_watch.py report --days 90 --out journal/state/access_requests.json` if the snapshot is stale.
 
@@ -75,18 +79,39 @@ Each ledger below is the **SOURCE OF TRUTH** for its domain — embed its `repor
 ## Priority Setting & Summary
 
 1. The script writes two outputs: `daily_update_morning.md` (human-readable) and `_temp/harvest_morning_[date].json` (structured sidecar). It also saves the proposed plan to `_temp/daily_plan_[date].md`.
-2. **For synthesis, read `_temp/harvest_morning_[date].json` first** -- it is a compact structured JSON (sections: jira, calendar, slack, todo_p0) and avoids re-reading the full 100+ KB markdown dump. Fall back to `daily_update_morning.md` only if the JSON is missing or a section is empty. The markdown remains the user-facing deliverable and is NOT deleted.
+2. **For synthesis, read `_temp/harvest_morning_[date].json` first** -- it is a compact structured JSON (sections: jira, linear, calendar, slack, todo_p0) and avoids re-reading the full 100+ KB markdown dump. Fall back to `daily_update_morning.md` only if the JSON is missing or a section is empty. The markdown remains the user-facing deliverable and is NOT deleted.
 3. Update `Dashboard.md`:
    - Create/update the `### [Date] (Pagi): Priorities & Prep` section.
    - Refresh the Calendar Focus for today.
    - Sync Jira sprint snapshot.
+   - **Linear tasks (never skip, weekends included):** from the `linear` section, list every overdue or due-this-week issue assigned to the owner and every comment waiting on him (mentions first), each with its link. Each one either enters the top 5, the secondary list, or a one-line reason it can wait.
    - Ensure the visual dashboard is live: run `bash .agent/scripts/ensure_dashboard.sh`. Idempotent — it exits if `localhost:3737` is already up and restarts the server if it died. The server serves `Dashboard.md` live, so this surfaces the freshly-written section. Do NOT run `dashboard_sync.py` here: it would overwrite the hand-written `(Pagi)` section.
 4. Present to the owner:
    - Today's calendar with P0/P1 meeting tags.
-   - Top 5 proposed priorities (sourced from todo.md, overnight Slack, Jira).
+   - Top 5 proposed priorities (sourced from todo.md, overnight Slack, Jira, Linear).
    - Carryover items from yesterday.
    - Any overnight blockers or urgent messages.
 5. Wait for the owner's alignment before updating todo.md priority order.
+
+## Daily Brief Document (mandatory, added 23 Nov 2026)
+
+Every daily update has one durable document: `journal/daily_briefings/<YYYY-MM-DD>.md`. the owner asked for it on 23 Nov 2026 so the day's prep and report can be opened, understood and followed up later. `_temp/daily_plan_<date>.md` stays as the short plan the runner and the mode check read; it is not the record.
+
+1. The morning update writes the document after the owner agrees the order, with these sections in this order: `1. Calendar today`, `2. Top 5 (agreed order)`, `3. Secondary commitments`, `4. Replies you owe`, `5. Moved since <last update>`, `6. Wait and monitor`, `7. Numbers`, `8. Harvest coverage and gaps`, `9. Evening report` (left empty), `10. Follow-up log`. Use [`journal/daily_briefings/2026-11-23.md`](../../journal/daily_briefings/2026-11-23.md) as the model.
+2. Sections 2 and 3 are checklists (`- [ ]`). Every item carries its ledger id and the link to its source (Slack permalink, ticket, Doc).
+3. **Section 3 lists every secondary commitment for the day, not a sample**: new small asks, the owner's own tracker fixes, and every open commitment due tomorrow or overdue by 7 days or less that is not in the Top 5. Say which statuses were verified and which were not.
+4. The Dashboard `(Pagi)` section links the document in its header block. The reply to the owner ends with a `Deliverable:` line for it.
+5. Read yesterday's document first when it exists: section 9 (or, if the evening update did not run, the unticked boxes of sections 2 and 3) is the carry-over.
+6. Commit and push the document in the same turn.
+
+## Secondary Priorities Block (mandatory, added 23 Nov 2026)
+
+the owner's rule, 23 Nov 2026: one hour every day to work the secondary priorities in one go, so they stop being missed.
+
+1. After the order is agreed, find a free hour in the owner's work window on the Work calendar and book it: `bash .agent/scripts/book_secondary_block.sh <YYYY-MM-DD> <HH:MM> <HH:MM> <description file>`. The event is titled `Focus: secondary priorities (daily hour)`, has no attendees and no Meet link.
+2. The description follows the focus block template below and lists the items of section 3 of the Daily Brief in the order to work them.
+3. If the day has no free hour, say so in the briefing and name the block you propose to shorten. Do not skip the block silently.
+4. What does not fit in the hour moves to the next day's section 3. Nothing leaves the list without a tick, a close in the ledger, or a drop that the owner agreed.
 
 ## Focus Block Enrichment (Calendar)
 

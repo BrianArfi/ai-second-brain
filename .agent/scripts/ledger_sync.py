@@ -751,6 +751,23 @@ def rebase_onto_origin():
                            'rebase rather than racing it')
         return _rebase_onto_origin_locked()
 
+def psb_sync_bin():
+    """The stash-free catch-up tool (.agent/tools/psb-sync), if installed."""
+    path = os.path.expanduser('~/.local/bin/psb-sync' + ('.exe' if os.name == 'nt' else ''))
+    return path if os.path.isfile(path) else None
+
+def _catch_up_psb(binary):
+    _, before, _ = git(['rev-parse', 'HEAD'], timeout=10)
+    try:
+        p = subprocess.run([binary, 'sync', '--repo', BASE_DIR], capture_output=True,
+                           encoding='utf-8', errors='replace', timeout=GIT_NET_TIMEOUT * 3)
+    except (subprocess.TimeoutExpired, OSError) as exc:
+        return False, f'psb-sync did not run: {exc}'
+    msg = (p.stdout or p.stderr or '').strip()
+    if p.returncode != 0:
+        return False, msg
+    return _checked_rebase(before.strip(), msg)
+
 def _rebase_onto_origin_locked():
     # A rebase left in progress by an earlier run makes `git pull --rebase` fail
     # with "Cannot rebase onto multiple branches", which says nothing about the
@@ -759,6 +776,12 @@ def _rebase_onto_origin_locked():
     # about to fetch it again.
     if rebase_in_progress():
         git(['rebase', '--abort'], timeout=GIT_LOCAL_TIMEOUT)
+
+    # No stash, no rebase when the tool is there; the rest is for a machine
+    # that has not installed it.
+    binary = psb_sync_bin()
+    if binary:
+        return _catch_up_psb(binary)
 
     # Fetch into the remote-tracking ref, then rebase onto THAT -- never onto
     # FETCH_HEAD, which is what `git pull --rebase` does.
@@ -1026,6 +1049,25 @@ def refresh_before_read(ledger):
     except Exception as exc:
         sys.stderr.write(f'[ledger_sync] refresh-before-read skipped: {exc}\n')
 
+WSL_ROOT = '.'
+
+def forward_to_wsl(argv):
+    """One writer for the ledgers: on Windows, run the same CLI inside WSL.
+
+    Two checkouts writing journal/state handed out the same ids for different
+    records (WAIT-1311 to 1314, 2 Dec 2026) and three asks never reached origin.
+    LEDGER_LOCAL=1 keeps the run local.
+    """
+    if os.name != 'nt' or os.environ.get('LEDGER_LOCAL'):
+        return
+    script = os.path.relpath(os.path.abspath(sys.argv[0]), BASE_DIR).replace(os.sep, '/')
+    try:
+        p = subprocess.run(['wsl.exe', '-d', 'Ubuntu', '--cd', WSL_ROOT, '--exec',
+                            'python3', script, *argv])
+    except OSError as exc:
+        sys.exit(f'[ledger_sync] cannot reach WSL, nothing written: {exc}')
+    sys.exit(p.returncode)
+
 def run_and_sync(ledger, main_fn, argv=None):
     """Wrapper the ledger CLIs use in place of a bare `main()`.
 
@@ -1035,6 +1077,7 @@ def run_and_sync(ledger, main_fn, argv=None):
     propagation is a no-op, so read-only-in-practice runs stay cheap.
     """
     argv = sys.argv[1:] if argv is None else argv
+    forward_to_wsl(argv)
     refresh_before_read(ledger)
     before = snapshot([ledger])
     reason = ' '.join(argv).strip()[:80] or 'update'

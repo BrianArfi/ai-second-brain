@@ -417,6 +417,115 @@ def daily_digest():
         out.append("")
     return "\n".join(out)
 
+MY_ASSIGNED_Q = """
+query($after: String) {
+  issues(first: 100, after: $after, orderBy: updatedAt, filter: {
+    assignee: { isMe: { eq: true } },
+    state: { type: { nin: ["completed", "canceled"] } } }) {
+    nodes {
+      identifier title url priority priorityLabel dueDate updatedAt
+      state { name type } team { key } project { name }
+    }
+    pageInfo { hasNextPage endCursor }
+  }
+}
+"""
+
+MY_ACTIVITY_Q = """
+query($since: DateTimeOrDuration!) {
+  viewer { id displayName }
+  issues(first: 80, orderBy: updatedAt, filter: {
+    updatedAt: { gt: $since },
+    or: [ { assignee: { isMe: { eq: true } } }, { creator: { isMe: { eq: true } } },
+          { subscribers: { isMe: { eq: true } } } ] }) {
+    nodes {
+      identifier title url state { name type } assignee { id } creator { id }
+      comments(first: 30) { nodes { body createdAt url user { id name } } }
+    }
+  }
+}
+"""
+
+def my_tasks(days=3, today=None):
+    """Markdown block of the viewer's own Linear work for the daily update.
+
+    Two parts, so nothing assigned or asked of the owner slips past the update:
+    1. every open issue assigned to him, overdue and due-soon first;
+    2. issues he is assigned, created or subscribed to where someone else
+       commented in the last `days` days AFTER his own last comment (the ball
+       is with him), with mentions flagged.
+    Bot comments (no user, e.g. Jira sync errors) are ignored.
+    """
+    from datetime import date, datetime, timedelta, timezone
+    today = today or date.today()
+    soon = (today + timedelta(days=7)).isoformat()
+    tdy = today.isoformat()
+
+    assigned = paginate(MY_ASSIGNED_Q, {}, ["issues"])
+
+    def sort_key(i):
+        due = i.get("dueDate") or "9999-12-31"
+        pr = i.get("priority") or 5          # 0 = no priority in Linear; push it last
+        pr = 5 if pr == 0 else pr
+        return (0 if due < tdy else 1 if due <= soon else 2, due, pr)
+
+    assigned.sort(key=sort_key)
+    overdue = [i for i in assigned if (i.get("dueDate") or "9999") < tdy]
+    due_soon = [i for i in assigned if tdy <= (i.get("dueDate") or "9999") <= soon]
+
+    out = [f"### Linear: the owner's tasks ({len(assigned)} open assigned, "
+           f"{len(overdue)} overdue, {len(due_soon)} due within 7 days)", ""]
+    if assigned:
+        out += ["| Issue | Title | Status | Priority | Due | Updated |",
+                "| :--- | :--- | :--- | :--- | :--- | :--- |"]
+        for i in assigned:
+            due = i.get("dueDate") or "-"
+            if due != "-" and due < tdy:
+                due = f"**{due} OVERDUE**"
+            title = (i["title"] or "").replace("|", "/")[:90]
+            out.append(f"| [{i['identifier']}]({i['url']}) | {title} | {i['state']['name']} | "
+                       f"{i.get('priorityLabel') or '-'} | {due} | {(i.get('updatedAt') or '')[:10]} |")
+    else:
+        out.append("No open Linear issue is assigned to the owner.")
+    out.append("")
+
+    data = gql(MY_ACTIVITY_Q, {"since": f"-P{days}D"})
+    me = data["viewer"]["id"]
+    at_me = "@" + (data["viewer"].get("displayName") or "(unnamed)").lower()
+    cut = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+    waiting = []
+    for iss in data["issues"]["nodes"]:
+        if (iss.get("state") or {}).get("type") in ("completed", "canceled"):
+            continue
+        comments = [c for c in (iss.get("comments") or {}).get("nodes", []) if c.get("user")]
+        comments.sort(key=lambda c: c["createdAt"])
+        my_last = max((c["createdAt"] for c in comments if c["user"]["id"] == me), default="")
+        theirs = [c for c in comments if c["user"]["id"] != me
+                  and c["createdAt"] > my_last and c["createdAt"] >= cut]
+        if not theirs:
+            continue
+        last = theirs[-1]
+        role = ("assignee" if (iss.get("assignee") or {}).get("id") == me else
+                "creator" if (iss.get("creator") or {}).get("id") == me else "subscriber")
+        mention = any(at_me in (c.get("body") or "").lower() for c in theirs)
+        snippet = " ".join((last.get("body") or "").split())[:160].replace("|", "/")
+        waiting.append((mention, last["createdAt"], iss, last, role, snippet, len(theirs)))
+    waiting.sort(key=lambda w: (not w[0], w[1]), reverse=False)
+
+    out.append(f"### Linear: comments waiting on the owner (last {days} days, {len(waiting)} issues)")
+    out.append("")
+    if waiting:
+        out += ["| Issue | Last comment by | When | the owner is | Mention | Latest comment |",
+                "| :--- | :--- | :--- | :--- | :--- | :--- |"]
+        for mention, ts, iss, last, role, snippet, n in waiting:
+            link = last.get("url") or iss["url"]
+            out.append(f"| [{iss['identifier']}]({link}) {iss['title'][:60].replace('|', '/')} | "
+                       f"{last['user']['name']} ({n} new) | {ts[:16].replace('T', ' ')} UTC | {role} | "
+                       f"{'yes' if mention else '-'} | {snippet} |")
+    else:
+        out.append("No unanswered comment on the owner's Linear issues.")
+    return "\n".join(out)
+
 # ---------------------------------------------------------------- discovery
 
 def write_teams_json(portfolio_map=None):
@@ -489,12 +598,54 @@ def _state_id(team_key, state_name):
             return s["id"]
     raise RuntimeError(f"No state '{state_name}' on team {team_key}. Have: {[s['name'] for s in states]}")
 
-def create_issue(team, title, description=None, assignee=None, project=None, approved=False):
+def _split_names(values):
+    """Accept repeated flags and comma-separated values: ['A,B', 'C'] -> ['A', 'B', 'C']."""
+    out = []
+    for v in values or []:
+        out += [s.strip() for s in v.split(",") if s.strip()]
+    return out
+
+def _label_ids(team_key, names):
+    """Resolve label names (team labels plus workspace labels, case-insensitive) to ids.
+    Fails loudly on an unknown name so a typo never silently drops a label."""
+    if not names:
+        return []
+    labels = paginate("""
+        query($after: String) {
+          issueLabels(first: %d, after: $after) {
+            nodes { id name team { key } } pageInfo { hasNextPage endCursor }
+          }
+        }
+    """ % PAGE_SIZE, {}, ["issueLabels"])
+    ids, missing = [], []
+    for name in names:
+        hits = [l for l in labels if l["name"].lower() == name.lower()
+                and (l.get("team") is None or l["team"]["key"] == team_key)]
+        # Prefer the team's own label over a workspace label with the same name.
+        hits.sort(key=lambda l: l.get("team") is None)
+        if hits:
+            ids.append(hits[0]["id"])
+        else:
+            missing.append(name)
+    if missing:
+        raise RuntimeError(f"No label {missing} on team {team_key} or the workspace.")
+    return ids
+
+def _current_label_ids(key):
+    data = gql("""
+        query($id: String!) { issue(id: $id) { labels { nodes { id } } } }
+    """, {"id": key})
+    return [n["id"] for n in data["issue"]["labels"]["nodes"]]
+
+def create_issue(team, title, description=None, assignee=None, project=None, approved=False,
+                 labels=None):
     require_send_approval(f"create Linear issue in {team}", approved)
     # Em-dash ban on text a colleague reads, before any network call (gates inventory, gap 3).
     _outbound_gate.enforce_dashes(title, "linear issue title")
     _outbound_gate.enforce_dashes(description, "linear issue description")
     payload = {"teamId": _team_id(team), "title": title}
+    if labels:
+        payload["labelIds"] = _label_ids(team, labels)
     if description:
         payload["description"] = description
     if assignee:
@@ -517,19 +668,34 @@ def create_issue(team, title, description=None, assignee=None, project=None, app
         raise RuntimeError("Linear reported issueCreate success=false")
     return res["issue"]
 
-def update_issue(key, state=None, assignee=None, title=None, approved=False):
+def update_issue(key, state=None, assignee=None, title=None, approved=False,
+                 description=None, labels=None, add_labels=None, remove_labels=None):
+    """labels REPLACES the whole label set; add_labels / remove_labels keep the rest."""
     require_send_approval(f"update Linear issue {key}", approved)
     _outbound_gate.enforce_dashes(title, "linear issue title")
+    _outbound_gate.enforce_dashes(description, "linear issue description")
     current = get_issue(key)
     payload = {}
     if title:
         payload["title"] = title
+    if description:
+        payload["description"] = description
     if assignee:
         payload["assigneeId"] = _user_id(assignee)
     if state:
         payload["stateId"] = _state_id(current["team"], state)
+    if labels is not None and labels != []:
+        payload["labelIds"] = _label_ids(current["team"], labels)
+    elif add_labels or remove_labels:
+        ids = _current_label_ids(key)
+        for i in _label_ids(current["team"], add_labels):
+            if i not in ids:
+                ids.append(i)
+        drop = set(_label_ids(current["team"], remove_labels))
+        payload["labelIds"] = [i for i in ids if i not in drop]
     if not payload:
-        raise RuntimeError("update-issue: nothing to change; pass --state, --assignee or --title.")
+        raise RuntimeError("update-issue: nothing to change; pass --state, --assignee, --title, "
+                           "--description(-file), --labels, --add-label or --remove-label.")
 
     data = gql("""
         mutation($id: String!, $input: IssueUpdateInput!) {
@@ -694,6 +860,11 @@ def main():
     elif action == "daily-digest":
         print(daily_digest())
 
+    elif action == "my-tasks":
+        args = parse((["--days"], {"type": int, "default": 3,
+                                   "help": "comment look-back window in days"}))
+        print(my_tasks(args.days))
+
     elif action == "members":
         dump(list_members())
 
@@ -716,12 +887,20 @@ def main():
             (["--title"], {"required": True}),
             (["--description"], {"default": None}),
             (["--assignee"], {"default": None}),
+            (["--description-file"], {"default": None, "help": "read the description from a file"}),
             (["--project"], {"default": None}),
+            (["--labels", "--label"], {"action": "append", "default": None,
+                                       "help": "label name(s); repeat or comma-separate"}),
             (["--approved"], {"action": "store_true",
                               "help": "Confirm the owner has explicitly approved this write"}),
         )
-        issue = create_issue(args.team, args.title, args.description,
-                             args.assignee, args.project, args.approved)
+        desc = args.description
+        if args.description_file:
+            with open(args.description_file, encoding="utf-8") as fh:
+                desc = fh.read()
+        issue = create_issue(args.team, args.title, desc,
+                             args.assignee, args.project, args.approved,
+                             labels=_split_names(args.labels))
         print(f"Created: {issue['identifier']} -> {issue['url']}")
 
     elif action == "update-issue":
@@ -732,9 +911,24 @@ def main():
             (["--state"], {"default": None}),
             (["--assignee"], {"default": None}),
             (["--title"], {"default": None}),
+            (["--description"], {"default": None}),
+            (["--description-file"], {"default": None, "help": "read the description from a file"}),
+            (["--labels"], {"action": "append", "default": None,
+                            "help": "REPLACE the whole label set; repeat or comma-separate"}),
+            (["--add-label"], {"action": "append", "default": None,
+                               "help": "add label(s), keep the rest"}),
+            (["--remove-label"], {"action": "append", "default": None,
+                                  "help": "remove label(s), keep the rest"}),
             (["--approved"], {"action": "store_true"}),
         )
-        issue = update_issue(key, args.state, args.assignee, args.title, args.approved)
+        desc = args.description
+        if args.description_file:
+            with open(args.description_file, encoding="utf-8") as fh:
+                desc = fh.read()
+        issue = update_issue(key, args.state, args.assignee, args.title, args.approved,
+                             description=desc, labels=_split_names(args.labels),
+                             add_labels=_split_names(args.add_label),
+                             remove_labels=_split_names(args.remove_label))
         print(f"Updated: {issue['identifier']} -> {issue['url']}")
 
     elif action == "comment":

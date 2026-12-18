@@ -42,12 +42,16 @@ In both modes also follow [`.agent/protocols/phased_update_protocol.md`](../../.
 
 - Execute as 4 gated steps (Harvest -> Summarize -> Prioritize -> Execute). NEVER jump from Step 1 to Step 4.
 - Step 1 runs `python3 .agent/scripts/daily_update_runner.py --mode <morning|evening>` from the repo root.
+- **Never end the turn to wait for the runner** (30 Nov 2026). It takes up to 20 minutes, longer than one foreground call. Start it in the background with its output in a log file, then wait in the foreground: repeat a foreground Bash loop that polls the log for the finish line (timeout up to 590000 ms per call) until it is done, and continue Step 1 in the same turn. A turn that ends while the runner still runs shows the session as idle and can lose the result. `background_wait_guard.py` (Stop hook) blocks it.
 - No em-dashes in any output.
+- **Linear tasks (morning and evening, weekends included, never skip).** Step 1 runs `linear_client.py my-tasks` (section `## Linear: the owner's Tasks` and `linear` in the harvest JSON): every open issue assigned to the owner, overdue first, plus every comment on his issues that came after his own last comment. Show each overdue or due-this-week issue and each waiting comment with its link. If the step failed, say so and run `python3 .agent/skills/linear-connector/scripts/linear_client.py my-tasks` by hand. the owner asked for this on 23 Nov 2026 ("jangan sampe ketinggalan").
 - **Linear rules check (morning and evening).** Read [`journal/linear_rules/latest.md`](../../journal/linear_rules/latest.md) (written daily at 13:00 WIB by `linear_rules_check.py`) and list the violation count per rule with the people who must fix them; say so if the file is older than one day.
 - **Snapshot the Work Ledger Sheet once a day, when this workspace has `.agent/scripts/team_os_sheet_sync.py`**: in Step 4, run `python3 .agent/scripts/team_os_sheet_sync.py` (read only, no Drive write). Since 20 Oct 2026 the Sheet is the ledger itself and people edit it; the script never writes to it. It saves `Clients/Work/Operating/ledger_snapshot.json`. Report the counts it prints, and list any Blockers row with Status Open and a Needed by date in the past.
+- **One durable document per day.** Every run writes or updates `journal/daily_briefings/<YYYY-MM-DD>.md`: the morning writes the prep (calendar, top 5, the full list of secondary commitments, replies owed, numbers, gaps), the evening adds the report and the follow-up log. The Dashboard section links it, the reply ends with a `Deliverable:` line for it, and the next run reads the previous day's document for the carry-over. Section list and rules: `Daily Brief Document` in both SOPs.
 
 ## Morning mode only
 
+- **Book the one-hour secondary block.** After the order is agreed, book one free hour on the calendar for the secondary priorities (`Secondary Priorities Block` in the morning SOP), with the day's secondary list in its description. If no hour is free, say so and name the block to shorten.
 - Apply the morning subset of [`.agent/protocols/daily_update_quality_rubric.md`](../../.agent/protocols/daily_update_quality_rubric.md): checkpoints 1, 2, 4, 7, 8.
 - Produce the Dashboard `(Pagi)` section and the top-5 priorities.
 - Wait for the owner's alignment before reordering `journal/todo.md` priorities.

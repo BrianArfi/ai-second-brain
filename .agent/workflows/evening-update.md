@@ -34,10 +34,11 @@ the owner acts off email too, so sweep it every evening (the runner does NOT pul
 
 ## Closing Recap & Completion Tracking
 
-0. **Mention Ledger pass (mandatory)**: `python3 .agent/skills/slack-tracker/scripts/mention_ledger.py report` → embed "🔴 Waiting on your reply" in the recap (anything still open at end of day is a carryover candidate for tomorrow's plan); run `... classify` to GLM-triage the day's channel digest. The ledger is the source of truth for unanswered mentions/DMs/threads — never re-derive from raw dumps.
+0. **Mention Ledger pass (mandatory)**: the harvest's `sections.slack.brief` (runner step 5a: `mention_ledger.py triage`, `todo-sync`, `brief --mark`, since 17 Dec 2026) is the whole Slack input. List every item under "New, still open" in the recap; anything still open at end of day is a carryover candidate for tomorrow's plan. Use "Channel traffic" for the day's signals. The ledger is the source of truth for unanswered mentions/DMs/threads; never re-derive from raw dumps, never call Slack per channel.
 0a. **Access requests**: embed the 🔑 block from the same report, plus the Drive share requests in `journal/state/access_requests.json`. Anything still there at end of day is a person who could not work today, so it carries into tomorrow's top items, not into the general carryover list.
 1. The script writes two outputs: `daily_update_evening.md` (human-readable) and `_temp/harvest_evening_[date].json` (structured sidecar).
-2. **For synthesis, read `_temp/harvest_evening_[date].json` first** -- it is a compact structured JSON (sections: slack, jira, calendar, files_modified, files_created, backlogs, fathom, morning_plan, portfolio) and avoids re-reading the full 150-180 KB markdown dump. Fall back to `daily_update_evening.md` only if the JSON is missing or a section is empty. The markdown remains the user-facing deliverable and is NOT deleted.
+2. **Linear tasks (never skip):** the `linear` section lists the owner's open assigned issues and comments from the last day still waiting on him. Name each waiting comment in the recap with its link, and carry any unanswered one into tomorrow.
+2b. **For synthesis, read `_temp/harvest_evening_[date].json` first** -- it is a compact structured JSON (sections: slack, jira, linear, calendar, files_modified, files_created, backlogs, fathom, morning_plan, portfolio) and avoids re-reading the full 150-180 KB markdown dump. Fall back to `daily_update_evening.md` only if the JSON is missing or a section is empty. The markdown remains the user-facing deliverable and is NOT deleted.
 3. Cross-reference the morning's proposed priorities from `_temp/daily_plan_[date].md`:
    - Mark completed items.
    - Identify carryover items that need to move to tomorrow.
@@ -91,6 +92,16 @@ the owner acts off email too, so sweep it every evening (the runner does NOT pul
    - Key Slack signals and decisions from today.
    - Open items carrying to tomorrow.
    - Sprint progress delta since morning.
+
+## Daily Brief Document (mandatory, added 23 Nov 2026)
+
+The day's durable record is `journal/daily_briefings/<YYYY-MM-DD>.md` (see [`morning-update.md`](morning-update.md), "Daily Brief Document").
+
+1. Open today's document. Tick the boxes in sections 2 and 3 that are done, each with its evidence (permalink, ticket state, ledger close).
+2. Write section `9. Evening report`: the scorecard against the Top 5 (done or carry-over, with the reason), what moved during the day, and the unticked secondary items that move to tomorrow's one-hour block.
+3. Add the day's closes and sends to section `10. Follow-up log`, one line each with the time.
+4. If no morning update ran, create the document with sections 5 to 10 only and say so in its header.
+5. The Dashboard `(Malam)` section links the document. Commit and push it in the same turn.
 
 ## Quality Rubric (Full)
 

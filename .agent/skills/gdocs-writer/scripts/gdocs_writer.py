@@ -165,6 +165,63 @@ def strip_local_only_links(md):
     md = BARE_LOCAL_HOST_RE.sub('', md)
     return md
 
+def _new_list_num(doc, kind):
+    """Create a fresh numbering instance so every list block restarts at 1.
+
+    kind 'num': 1. / a. / bullet; kind 'bullet': bullet / hollow bullet / square.
+    Before 1 Dec 2026 every numbered block shared the 'List Number' style, so a
+    second list in the Doc continued at 3, 4, 5 instead of restarting at 1.
+    """
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    numbering = doc.part.numbering_part.element
+    aid = max([int(a.get(qn('w:abstractNumId'))) for a in numbering.findall(qn('w:abstractNum'))] + [0]) + 1
+    nid = max([int(n.get(qn('w:numId'))) for n in numbering.findall(qn('w:num'))] + [0]) + 1
+    absn = OxmlElement('w:abstractNum')
+    absn.set(qn('w:abstractNumId'), str(aid))
+    mlt = OxmlElement('w:multiLevelType')
+    mlt.set(qn('w:val'), 'hybridMultilevel')
+    absn.append(mlt)
+    fmts = ([('decimal', '%1.'), ('lowerLetter', '%2.'), ('bullet', '•')] if kind == 'num'
+            else [('bullet', '•'), ('bullet', '◦'), ('bullet', '▪')])
+    for lvl, (fmt, txt) in enumerate(fmts):
+        el = OxmlElement('w:lvl')
+        el.set(qn('w:ilvl'), str(lvl))
+        for tag, val in (('w:start', '1'), ('w:numFmt', fmt), ('w:lvlText', txt), ('w:lvlJc', 'left')):
+            sub = OxmlElement(tag)
+            sub.set(qn('w:val'), val)
+            el.append(sub)
+        ppr = OxmlElement('w:pPr')
+        ind = OxmlElement('w:ind')
+        ind.set(qn('w:left'), str(720 * (lvl + 1)))
+        ind.set(qn('w:hanging'), '360')
+        ppr.append(ind)
+        el.append(ppr)
+        absn.append(el)
+    first_num = numbering.find(qn('w:num'))
+    if first_num is not None:
+        first_num.addprevious(absn)
+    else:
+        numbering.append(absn)
+    num = OxmlElement('w:num')
+    num.set(qn('w:numId'), str(nid))
+    ref = OxmlElement('w:abstractNumId')
+    ref.set(qn('w:val'), str(aid))
+    num.append(ref)
+    numbering.append(num)
+    return nid
+
+def _set_list_level(para, nid, ilvl):
+    numPr = para._p.get_or_add_pPr().get_or_add_numPr()
+    numPr.get_or_add_ilvl().val = ilvl
+    numPr.get_or_add_numId().val = nid
+
+_LIST_ITEM = re.compile(r'^(\s*)(\d+\.|[a-z]\.|[-*])\s+')
+
+def _list_level(line):
+    indent = len(line) - len(line.lstrip(' '))
+    return 0 if indent < 2 else (1 if indent < 5 else 2)
+
 def md_to_docx(md_path, title=None):
     from docx import Document
     from docx.shared import Pt, RGBColor, Inches
@@ -341,11 +398,14 @@ def md_to_docx(md_path, title=None):
             i += 1
             continue
 
-        # ── Numbered list ──
-        if re.match(r'^\s*\d+\.\s', line):
-            while i < len(lines) and re.match(r'^\s*\d+\.\s', lines[i]):
-                text = sanitise(re.sub(r'^\s*\d+\.\s+', '', lines[i]))
-                p = doc.add_paragraph(style='List Number')
+        # ── Numbered list (restarts at 1; indented "a." or "-" lines nest) ──
+        if re.match(r'^\d+\.\s', line.lstrip(' ')) and _list_level(line) == 0:
+            nid = _new_list_num(doc, 'num')
+            while i < len(lines) and _LIST_ITEM.match(lines[i]) and (
+                    _list_level(lines[i]) > 0 or re.match(r'^\d+\.\s', lines[i])):
+                text = sanitise(_LIST_ITEM.sub('', lines[i], count=1))
+                p = doc.add_paragraph(style='List Paragraph')
+                _set_list_level(p, nid, _list_level(lines[i]))
                 add_formatted_run(p, text)
                 set_para_spacing(p, before=2, after=2)
                 i += 1
@@ -356,9 +416,11 @@ def md_to_docx(md_path, title=None):
 
         # ── Bullet list ──
         if re.match(r'^\s*[-*]\s', line):
+            nid = _new_list_num(doc, 'bullet')
             while i < len(lines) and re.match(r'^\s*[-*]\s', lines[i]):
                 text = sanitise(re.sub(r'^\s*[-*]\s+', '', lines[i]))
-                p = doc.add_paragraph(style='List Bullet')
+                p = doc.add_paragraph(style='List Paragraph')
+                _set_list_level(p, nid, _list_level(lines[i]))
                 add_formatted_run(p, text)
                 set_para_spacing(p, before=2, after=2)
                 i += 1

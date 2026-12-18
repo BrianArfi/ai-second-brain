@@ -509,6 +509,43 @@ def cmd_coverage(args):
         return 1
     return 0
 
+def _descendants(node_id, idx):
+    """node_id plus every descendant id, from the tree."""
+    out = []
+
+    def rec(n):
+        out.append(n["id"])
+        for c in n.get("children", []) or []:
+            rec(c)
+
+    if node_id in idx:
+        rec(idx[node_id]["node"])
+    return out
+
+def cmd_history(args):
+    """Events under a node, newest first (journal/state/node_events.jsonl)."""
+    sys.path.insert(0, os.path.join(BASE, ".agent", "scripts"))
+    import node_events
+    idx = node_index()
+    if args.node not in idx:
+        print(f"unknown node: {args.node}", file=sys.stderr)
+        return 2
+    ids = _descendants(args.node, idx) if args.children else [args.node]
+    rows = node_events.load(nodes=ids, days=args.days)
+    rows.sort(key=lambda r: r.get("at", ""), reverse=True)
+    scope = f"{args.node} + {len(ids) - 1} descendants" if args.children else args.node
+    print(f"History for {scope}, last {args.days} days: {len(rows)} events (WIB, newest first)")
+    wib = datetime.timezone(datetime.timedelta(hours=7))
+    for r in rows:
+        try:
+            when = datetime.datetime.fromisoformat(r["at"]).astimezone(wib).strftime("%Y-%m-%d %H:%M")
+        except Exception:  # noqa: BLE001
+            when = r.get("at", "?")
+        where = f" [{r['node']}]" if args.children else ""
+        link = f" {r['link']}" if r.get("link") else ""
+        print(f"{when}  {r.get('kind', ''):<18} {r.get('id', ''):<9}{where} {r.get('summary', '')}{link}")
+    return 0
+
 def main():
     p = argparse.ArgumentParser(description="Work tree: stable node ids for every ticket")
     sub = p.add_subparsers(dest="cmd")
@@ -559,6 +596,11 @@ def main():
     sn.add_argument("--refs", default="", help="comma separated ledger ids, e.g. COM-1386,DEC-0421")
     sn.add_argument("--text", help="the next step in words; omit to keep the current one")
 
+    hp = sub.add_parser("history", help="events under a node, newest first")
+    hp.add_argument("node")
+    hp.add_argument("--days", type=int, default=7)
+    hp.add_argument("--children", action="store_true", help="include descendant nodes")
+
     sub.add_parser("validate")
 
     cv = sub.add_parser("coverage", help="how many records have a node")
@@ -571,13 +613,14 @@ def main():
           "unarchive-node": cmd_unarchive_node,
           "alias": cmd_alias, "validate": cmd_validate,
           "coverage": cmd_coverage, "set-health": cmd_set_health,
-          "clear-health": cmd_clear_health, "set-next": cmd_set_next}.get(args.cmd)
+          "clear-health": cmd_clear_health, "set-next": cmd_set_next,
+          "history": cmd_history}.get(args.cmd)
     if not fn:
         p.print_help()
         return 2
     return fn(args)
 
-READONLY = {"find", "show", "list", "validate", "coverage", None}
+READONLY = {"find", "show", "list", "validate", "coverage", "history", None}
 
 if __name__ == "__main__":
     _cmd = next((a for a in sys.argv[1:] if not a.startswith("-")), None)

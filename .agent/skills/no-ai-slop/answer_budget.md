@@ -85,7 +85,7 @@ Fails the budget:
 
 Passes:
 
-> No. Three unchased records block it, all owned by Teammate. The free tier caps below the open
+> No. Three unchased records block it, all owned by YourManager. The free tier caps below the open
 > ticket count, so a migration today is a demo.
 
 **Asked: "what broke the build?"**
@@ -100,7 +100,7 @@ the thread, and an apology for chasing.
 
 **The same note passing:**
 
-> Hi Teammate, the Linear paid tier still needs your yes before we can move the 855 tickets.
+> Hi YourManager, the Linear paid tier still needs your yes before we can move the 855 tickets.
 > Can you confirm today?
 
 ## Checks

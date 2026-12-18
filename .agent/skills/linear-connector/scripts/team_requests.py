@@ -8,6 +8,11 @@ a Linear issue in the REQ team's Triage, labelled Growth Team or Project Team,
 and links the Slack message as a synced thread so Linear's own Slack bot posts
 status changes and comments back into that thread. Requesters never need Linear.
 
+Design Team (the owner, 26 Nov 2026, agreed by Ines and Teammate): the Product Design
+Request workflow in #product-design-requests files into REQ with the Design
+Team label. It is read by its own header; "Request:" is the title and an ISO
+"Requested Deadline:" becomes the due date. A post with an empty Request is skipped.
+
 Message contract (set in each workflow's "Send a message" step):
     first line   [REQ:growth] <title>    or    [REQ:project] <title>
     other lines  Label: value            (any labels; all go into the description)
@@ -34,6 +39,7 @@ import json
 import os
 import re
 import sys
+import time
 
 import requests
 
@@ -45,7 +51,10 @@ CONFIG_PATH = os.path.join(SKILL_DIR, "team_requests.json")
 STATE_PATH = os.path.join(SKILL_DIR, "team_requests_state.json")
 SLACK_TOKEN_ENV = os.path.join(SKILL_DIR, "..", "slack-connector", "token.env")
 
-TAG_RE = re.compile(r"^\s*\[REQ:(growth|project)\]\s*(.*)$", re.I)
+TAG_RE = re.compile(r"^\s*\[REQ:(growth|project|design)\]\s*(.*)$", re.I)
+# The Product Design Request workflow (#product-design-requests, Teammate) posts
+# its own header, not a [REQ:] tag; the title comes from its "Request:" line.
+DESIGN_HEADER_RE = re.compile(r"new product design request", re.I)
 # Linear priority: 1 Urgent, 2 High, 3 Medium, 4 Low, 0 none.
 PRIORITY_WORDS = [
     (1, ("urgent", "blocker", "churn", "immediate")),
@@ -76,10 +85,21 @@ def slack_token():
         sys.exit("team_requests: SLACK_USER_TOKEN not found")
     return tok
 
+RATE_WAIT_LEFT = 60  # seconds one run may spend waiting; cron kills it at 120
+
 def slack(method, **params):
-    r = requests.get(f"https://slack.com/api/{method}", params=params,
-                     headers={"Authorization": f"Bearer {slack_token()}"}, timeout=30)
-    body = r.json()
+    global RATE_WAIT_LEFT
+    while True:
+        r = requests.get(f"https://slack.com/api/{method}", params=params,
+                         headers={"Authorization": f"Bearer {slack_token()}"}, timeout=30)
+        body = r.json()
+        if body.get("error") != "ratelimited":
+            break
+        wait = int(r.headers.get("Retry-After") or 10) + 1
+        if wait > RATE_WAIT_LEFT:
+            break  # still limited: fail as before, the next run catches up
+        RATE_WAIT_LEFT -= wait
+        time.sleep(wait)
     if not body.get("ok"):
         raise RuntimeError(f"Slack {method}: {body.get('error')}")
     return body
@@ -92,9 +112,12 @@ def parse(text):
     if not lines:
         return None
     m = TAG_RE.match(lines[0].replace("*", ""))
-    if not m:
+    if m:
+        team, title = m.group(1).lower(), m.group(2).strip()
+    elif DESIGN_HEADER_RE.search(lines[0]):
+        team, title = "design", ""
+    else:
         return None
-    team, title = m.group(1).lower(), m.group(2).strip()
     priority, requester, fields = 0, None, {}
     for ln in lines[1:]:
         key, _, val = ln.replace("*", "").partition(":")
@@ -109,6 +132,10 @@ def parse(text):
         if key.startswith("requested by") and not requester:
             u = re.search(r"<@(U[A-Z0-9]+)", val)
             requester = u.group(1) if u else val.strip()
+    if team == "design" and not title:
+        title = fields.get("request", "")
+        if not title:
+            return None  # empty form post: nothing to file
     return {
         "team": team,
         "title": (title or "Untitled request")[:200],
@@ -138,6 +165,9 @@ def file_issue(cfg, req, permalink, dry_run=False):
         "labelIds": [cfg["labels"][req["team"]]],
         "priority": req["priority"],
     }
+    due = re.search(r"\d{4}-\d{2}-\d{2}", (req.get("fields") or {}).get("requested deadline", ""))
+    if due:
+        payload["dueDate"] = due.group(0)
     if dry_run:
         print(json.dumps(payload, indent=2)[:1500])
         return None
@@ -230,6 +260,100 @@ def run_intake(cfg, state, key, req, dry_run):
         state.get("intake_pending", {}).pop(key, None)
         print(f"  intake row {rng}")
 
+def slack_post(method, **body):
+    r = requests.post(f"https://slack.com/api/{method}", json=body,
+                      headers={"Authorization": f"Bearer {slack_token()}"}, timeout=30)
+    out = r.json()
+    if not out.get("ok"):
+        raise RuntimeError(f"Slack {method}: {out.get('error')}")
+    return out
+
+def list_cell(field, choices):
+    """Plain text for one Slack List cell (text, select, user or date)."""
+    if field.get("select"):
+        return ", ".join(choices.get(v, v) for v in field["select"])
+    if field.get("user"):
+        return " ".join(f"<@{u}>" for u in field["user"])
+    if field.get("date"):
+        return ", ".join(field["date"])
+    val = field.get("text") or field.get("value") or ""
+    return val.strip() if isinstance(val, str) else ("" if val in (None, False) else str(val))
+
+def list_items_to_requests(list_id):
+    """Rows of the design request Slack List as parse()-style requests.
+
+    Needs the lists:read user scope. Returns (team_id, [(item_id, created, req)])."""
+    meta = slack("files.info", file=list_id)["file"].get("list_metadata") or {}
+    cols, choices = {}, {}
+    for c in meta.get("schema") or []:
+        cols[c["id"]] = cols[c["key"]] = c["name"]
+        for ch in (c.get("options") or {}).get("choices") or []:
+            choices[ch["value"]] = ch["label"]
+    items, cursor = [], None
+    while True:
+        body = {"list_id": list_id, "limit": 100}
+        if cursor:
+            body["cursor"] = cursor
+        res = slack_post("slackLists.items.list", **body)
+        items += res.get("items") or []
+        cursor = (res.get("response_metadata") or {}).get("next_cursor")
+        if not cursor:
+            break
+    out = []
+    for it in items:
+        row = {}
+        for f in it.get("fields") or []:
+            name = cols.get(f.get("column_id")) or cols.get(f.get("key")) or f.get("key")
+            val = list_cell(f, choices)
+            if name and val:
+                row[name] = val
+        title = row.get("Request Title") or row.get("Request") or ""
+        if not title:
+            continue
+        lines = [f"{k}: {v}" for k, v in row.items() if k not in ("Request Title", "Completed")]
+        req = parse("[REQ:design] " + title + "\n" + "\n".join(lines))
+        if not req.get("requester") and it.get("created_by"):
+            req["requester"] = it["created_by"]
+        due = row.get("Due Date") or row.get("Requested Deadline") or ""
+        req.setdefault("fields", {})["requested deadline"] = due
+        out.append((it["id"], float(it.get("date_created") or 0), req))
+    return out
+
+def sync_design_list(cfg, state, dry_run):
+    """File new rows of the design request Slack List. True if the List was readable."""
+    list_id = (cfg.get("lists") or {}).get("design")
+    if not list_id:
+        return False
+    try:
+        rows = list_items_to_requests(list_id)
+    except Exception as e:
+        print(f"[design] list not readable ({str(e)[:120]}); using channel posts", file=sys.stderr)
+        return False
+    import time
+    since = state.setdefault("list_since", {}).get(list_id)
+    if since is None:
+        # First readable run: only rows created from now on, the backlog stays in the List.
+        state["list_since"][list_id] = since = time.time()
+        if not dry_run:
+            save_json(STATE_PATH, state)
+        print(f"[design] list readable, {len(rows)} existing rows left in the List")
+    team_id = slack("auth.test").get("team_id")
+    filed = 0
+    for item_id, created, req in sorted(rows, key=lambda r: r[1]):
+        key = f"{list_id}:{item_id}"
+        if key in state["done"] or created < since:
+            continue
+        req["team"] = "design"
+        link = f"https://app.slack.com/lists/{team_id}/{list_id}?record_id={item_id}"
+        print(f"[design] {req['title']} (p{req['priority']}) {link}")
+        issue = file_issue(cfg, req, link, dry_run)
+        if issue:
+            state["done"][key] = issue["identifier"]
+            save_json(STATE_PATH, state)
+            print(f"  -> {issue['identifier']} {issue['url']}")
+            filed += 1
+    return True
+
 def cmd_sync(dry_run):
     cfg = load_json(CONFIG_PATH, {})
     # Each team owns its request channel: {"growth": "C...", "project": "C..."}.
@@ -240,6 +364,10 @@ def cmd_sync(dry_run):
     if not isinstance(state.get("oldest"), dict):
         state["oldest"] = {}
     filed = 0
+    # Design requests: the Slack List is the source once lists:read is granted;
+    # the channel post is the fallback, never both (that would double-file).
+    if sync_design_list(cfg, state, dry_run):
+        channels.pop("design", None)
     for team, chan in channels.items():
         oldest = state["oldest"].get(chan, "0")
         msgs = slack("conversations.history", channel=chan, oldest=oldest,

@@ -25,7 +25,16 @@ Sources:
 State: journal/state/commitments.json
 Auth: SLACK_USER_TOKEN from .agent/skills/slack-connector/token.env (xoxp).
 
-Subcommands: sweep (cron default) / extract / add / close / drop / link / unlink / report
+Subcommands: sweep (cron default) / extract / add / close / drop / link / unlink / report /
+             deliveries / sentlog-backfill / find / closed-since
+
+Delivery matching (30 Nov 2026): every the owner message the sweep fetches goes into
+journal/state/sent_log.jsonl, and `deliveries` matches those messages against open
+commitments. A close needs a hard link (recipient tagged, same channel or thread,
+artifact named in done_when) AND a verbatim quote verified by the cheap judge.
+
+Env: COMMITMENTS_STATE_PATH overrides the state file (tests run on a temp copy; the
+archive and node_events history then live next to it, and git sync is skipped).
 """
 
 import argparse
@@ -41,12 +50,16 @@ import tempfile
 import time
 import urllib.parse
 import urllib.request
+from collections import Counter
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..', '..'))
 sys.path.insert(0, os.path.join(BASE_DIR, '.agent', 'scripts'))
 from cheap_llm import ask_json  # noqa: E402  Gemini Flash -> GLM -> Haiku
-STATE_PATH = os.path.join(BASE_DIR, 'journal', 'state', 'commitments.json')
+STATE_OVERRIDE = os.environ.get('COMMITMENTS_STATE_PATH')
+STATE_PATH = STATE_OVERRIDE or os.path.join(BASE_DIR, 'journal', 'state', 'commitments.json')
+ARCHIVE_PATH = os.path.join(os.path.dirname(STATE_PATH), 'commitments_archive.jsonl')
 TOKEN_ENV = os.path.join(BASE_DIR, '.agent', 'skills', 'slack-connector', 'token.env')
 AGY_BRIDGE = os.path.join(BASE_DIR, '.agent', 'skills', 'agy-bridge', 'run.py')
 FATHOM_CLIENT = os.path.join(BASE_DIR, '.agent', 'skills', 'fathom-connector', 'scripts', 'fathom_client.py')
@@ -58,6 +71,8 @@ HEARTBEAT = os.path.join(BASE_DIR, '.agent', 'scripts', 'heartbeat.py')
 # matches, so a typo can never quietly file a record under nothing.
 sys.path.insert(0, os.path.join(BASE_DIR, '.agent', 'scripts'))
 from work_tree import UNFILED, UnknownNode, resolve_or_die  # noqa: E402
+import sent_log  # noqa: E402  the owner's sent Work Slack messages, 30 days
+import node_events  # noqa: E402  append-only work-tree history
 PEOPLE_PATH = os.path.join(BASE_DIR, 'journal', 'state', 'people.json')
 
 # Local meeting artifacts (verified against meeting-recorder/watcher.py constants
@@ -79,7 +94,10 @@ BRIAN_NAME_TOKENS = tuple(
 FIRST_RUN_SLACK_LOOKBACK_DAYS = 3          # per spec: bounded first-run lookback
 FIRST_RUN_FATHOM_LOOKBACK_DAYS = 3
 FIRST_RUN_LOCAL_LOOKBACK_DAYS = 3
-CLOSED_RETENTION_DAYS = 14                 # prune done/dropped after this
+CLOSED_RETENTION_DAYS = 14                 # archive done/dropped after this
+SWEEP_MAX_PAGES = 50                       # sane bound; the watermark normally stops it first
+SENTLOG_BACKFILL_MAX_PAGES = 100
+DELIVERY_JUDGE_MAX = 40                    # judge calls per `deliveries` run
 API_PAUSE = 0.15                           # pacing between Slack calls
 FATHOM_LIST_LIMIT = 20                     # bounded: fathom --action list --full page size
 MIN_CAPTURE_WORDS = 4                      # noise guard: drop sub-4-word captures
@@ -336,6 +354,10 @@ def _compatible(a, b):
         return False
     sa, sb = (a.get('to_slug') or ''), (b.get('to_slug') or '')
     if sa and sb and sa != sb:
+        # "Teammate" and "teammate": a first-name slug that prefixes a full slug
+        # is the same person written shorter, not a conflict.
+        if sb.startswith(sa + '-') or sa.startswith(sb + '-'):
+            return True
         return False
     return True
 
@@ -397,34 +419,41 @@ def merge_items(primary, secondary):
     secondary.update(status='dropped', closed_at=time.time(), closed_by='dedupe',
                      merged_into=primary['id'])
     _notes(secondary).append(f"duplicate of {primary['id']}")
+    _event(primary, 'merge', f"{secondary['id']} merged into {primary['id']}: "
+                             f"{(primary.get('text') or '')[:120]}", rec_id=secondary['id'])
     return primary
 
 ADJUDICATE_BATCH = 40   # one 162-pair call came back unparseable on 28 Jul 2026
 
-def _glm_adjudicate(pairs):
-    """Ask the bridge model which borderline pairs are the same commitment.
+def _adjudicate(pairs):
+    """Ask the cheap model chain (cheap_llm.ask_json) which borderline pairs are
+    the same commitment.
 
-    Batched: a single call carrying every pair returns prose or a truncated array
-    once the list gets long, and the parse failure is indistinguishable from a
-    clean "no duplicates", which is exactly how a ledger with six duplicates
-    reported none. Each batch failing is independently survivable.
-
-    Returns a set of pair indices judged duplicate. Honors the agy-bridge
-    fallback sentinel (exit 3): on fallback or ANY failure we return an empty
-    set, i.e. keep both items. Failing open would merge on a broken model call,
-    and a wrong merge destroys a commitment.
+    Returns (confirmed, unreviewed): a set of pair indices judged duplicate, and
+    the number of pairs no model could review. Batched, because one call carrying
+    every pair returns prose or a truncated array once the list gets long. A
+    failed batch keeps its pairs unmerged (a wrong merge deletes a commitment) but
+    is COUNTED, so the caller can say "N pairs unreviewed" instead of "no
+    duplicates found": that silence hid five duplicates all of November.
     """
     if not pairs:
-        return set()
-    if len(pairs) > ADJUDICATE_BATCH:
-        confirmed = set()
-        for start in range(0, len(pairs), ADJUDICATE_BATCH):
-            chunk = pairs[start:start + ADJUDICATE_BATCH]
-            print('    batch {}-{} of {} ...'.format(
-                start, start + len(chunk) - 1, len(pairs)))
-            for idx in _glm_adjudicate(chunk):
-                confirmed.add(start + idx)
-        return confirmed
+        return set(), 0
+    confirmed, unreviewed = set(), 0
+    for start in range(0, len(pairs), ADJUDICATE_BATCH):
+        chunk = pairs[start:start + ADJUDICATE_BATCH]
+        if len(pairs) > ADJUDICATE_BATCH:
+            print('    batch {}-{} of {} ...'.format(start, start + len(chunk) - 1, len(pairs)))
+        idxs = _adjudicate_chunk(chunk)
+        if idxs is None:
+            unreviewed += len(chunk)
+            continue
+        confirmed.update(start + i for i in idxs)
+    return confirmed, unreviewed
+
+# Kept so older imports of the name still work.
+_glm_adjudicate = _adjudicate
+
+def _adjudicate_chunk(pairs):
     lines = []
     for i, (a, b) in enumerate(pairs):
         def _prov(x):
@@ -459,37 +488,15 @@ def _glm_adjudicate(pairs):
         "evidence of two commitments when the artifact and the meeting match.\n\n"
         "When uncertain, answer DISTINCT. A wrong merge deletes real work.\n\n"
         + "\n\n".join(lines) +
-        "\n\nReturn ONLY a JSON array of the indices that are DUPLICATE, "
-        'e.g. [0,3]. No prose.')
-    tmp = os.path.join(tempfile.gettempdir(), f'com_dedupe_{os.getpid()}.txt')
-    try:
-        with open(tmp, 'w') as f:
-            f.write(prompt)
-        out = subprocess.run(
-            [sys.executable, AGY_BRIDGE, '--task', 'harvest', '--prompt-file', tmp],
-            capture_output=True, text=True, timeout=180)
-        if out.returncode == 3:
-            print('  ! GLM returned fallback sentinel; keeping borderline pairs '
-                  'unmerged (review manually)', file=sys.stderr)
-            return set()
-        if out.returncode != 0:
-            print(f'  ! agy-bridge failed rc={out.returncode}; keeping borderline '
-                  f'pairs unmerged', file=sys.stderr)
-            return set()
-        m = re.search(r'\[[\d,\s]*\]', out.stdout)
-        if not m:
-            print('  ! could not parse GLM verdict; keeping borderline pairs '
-                  'unmerged', file=sys.stderr)
-            return set()
-        return {int(x) for x in json.loads(m.group(0))
-                if isinstance(x, int) and 0 <= int(x) < len(pairs)}
-    except Exception as e:
-        print(f'  ! GLM adjudication error ({e}); keeping borderline pairs '
-              f'unmerged', file=sys.stderr)
-        return set()
-    finally:
-        if os.path.exists(tmp):
-            os.remove(tmp)
+        '\n\nReturn ONLY a JSON object {"duplicates": [indices that are DUPLICATE]}, '
+        'for example {"duplicates": [0,3]} or {"duplicates": []}. No prose.')
+    obj, meta = ask_json(prompt, required=('duplicates',), label='commitment-dedupe', timeout=180)
+    if not isinstance(obj, dict) or not isinstance(obj.get('duplicates'), list):
+        print(f'  ! dedupe adjudicator failed ({meta.get("tried") or meta.get("why")}); '
+              f'{len(pairs)} pair(s) left unmerged and unreviewed', file=sys.stderr)
+        return None
+    return {int(x) for x in obj['duplicates']
+            if isinstance(x, int) and 0 <= int(x) < len(pairs)}
 
 # ------------------------------------------------------------------- state --
 
@@ -521,6 +528,36 @@ def save_state(state):
     with open(tmp, 'w') as f:
         json.dump(state, f, indent=1, ensure_ascii=False)
     os.replace(tmp, STATE_PATH)
+
+def _event(it, kind, summary='', link='', rec_id=None):
+    """One node_events row for a ledger change. History must never break a write."""
+    try:
+        if STATE_OVERRIDE:   # test run: keep history beside the temp state
+            node_events.EVENTS_PATH = Path(os.path.dirname(STATE_PATH)) / 'node_events.jsonl'
+        node_events.append(it.get('node') or UNFILED, kind, rec_id or it.get('id'),
+                           summary, link, actor='commitment_ledger.py')
+    except Exception as e:  # noqa: BLE001
+        print(f'  ! node_events skipped: {e}', file=sys.stderr)
+
+def read_archive():
+    out = []
+    if os.path.exists(ARCHIVE_PATH):
+        with open(ARCHIVE_PATH, encoding='utf-8') as f:
+            for line in f:
+                line = line.strip()
+                if line:
+                    try:
+                        out.append(json.loads(line))
+                    except ValueError:
+                        continue
+    return out
+
+def all_records(state):
+    """Open and closed records in state, plus the archive (pruned records)."""
+    recs = dict(state['items'])
+    for r in read_archive():
+        recs.setdefault(r.get('id'), r)
+    return list(recs.values())
 
 def slugify(name):
     s = re.sub(r'[^a-z0-9]+', '-', (name or '').strip().lower()).strip('-')
@@ -570,7 +607,45 @@ def resolve_person_slug(name):
     n = (name or '').strip()
     if not n:
         return slugify(name)
-    return _load_person_lookup().get(n.lower()) or slugify(name)
+    hit = _load_person_lookup().get(n.lower())
+    if hit:
+        return hit
+    # Not on the roster: fall back to the Slack directory, so "Teammate" and
+    # "Teammate" still land on one slug (30 Nov 2026: nine of ten duplicate
+    # pairs were never scored because the two spellings slugified differently).
+    return _slack_index_lookup().get(n.lower()) or slugify(name)
+
+_SLACK_INDEX = None
+
+def _slack_users():
+    global _SLACK_INDEX
+    if _SLACK_INDEX is None:
+        try:
+            with open(os.path.join(BASE_DIR, 'journal', 'state', 'slack_person_index.json'),
+                      encoding='utf-8') as f:
+                _SLACK_INDEX = json.load(f).get('users', {})
+        except Exception:
+            _SLACK_INDEX = {}
+    return _SLACK_INDEX
+
+_SLACK_LOOKUP = None
+
+def _slack_index_lookup():
+    """{lowercase real name or display name -> slugify(real name)}; a key shared
+    by two different people is dropped, never guessed."""
+    global _SLACK_LOOKUP
+    if _SLACK_LOOKUP is not None:
+        return _SLACK_LOOKUP
+    owners = {}
+    for u in _slack_users().values():
+        real = (u.get('name') or '').strip()
+        if not real:
+            continue
+        for key in {real.lower(), (u.get('display_name') or '').strip().lower()}:
+            if key:
+                owners.setdefault(key, set()).add(slugify(real))
+    _SLACK_LOOKUP = {k: next(iter(v)) for k, v in owners.items() if len(v) == 1}
+    return _SLACK_LOOKUP
 
 def next_id(state):
     seq = state.get('next_seq', 1)
@@ -620,6 +695,24 @@ def thread_ts_from_permalink(permalink):
     except Exception:
         return None
 
+SLACK_PL_RE = re.compile(r'/archives/([A-Z0-9]+)/p(\d{10})(\d{6})')
+
+def parse_slack_permalink(url):
+    """(channel, message ts, thread_ts) from a Slack permalink; Nones when it is not one."""
+    m = SLACK_PL_RE.search(url or '')
+    if not m:
+        return None, None, None
+    return m.group(1), f'{m.group(2)}.{m.group(3)}', thread_ts_from_permalink(url)
+
+def rec_slack_loc(it):
+    """(channel, own message ts, thread root) of a record. Most records carry no
+    channel field; the Slack permalink in `permalink` or `source.ref` has it."""
+    ch, ts, thr = it.get('channel'), it.get('ts'), it.get('thread_ts')
+    for url in (it.get('permalink'), (it.get('source') or {}).get('ref')):
+        c2, t2, th2 = parse_slack_permalink(url)
+        ch, ts, thr = ch or c2, ts or t2, thr or th2
+    return ch, ts, thr
+
 def resolve_names(state, user_ids, token):
     cache = state.setdefault('user_names', {})
     missing = [u for u in user_ids if u and u.startswith('U') and u not in cache]
@@ -637,7 +730,7 @@ def resolve_names(state, user_ids, token):
 def create_item(state, text, to='', channel=None, channel_name=None, thread_ts=None,
                  permalink='', due=None, project=None, source_type='manual',
                  source_ref='', confidence='medium', priority=None, notes=None,
-                 dedupe=True, node=None, node_why=None):
+                 dedupe=True, node=None, node_why=None, ts=None):
     """Create a commitment, or fold it into the existing one it duplicates.
 
     Every ingestion path (fathom / slack / local MOM / manual / extract) funnels
@@ -672,10 +765,14 @@ def create_item(state, text, to='', channel=None, channel_name=None, thread_ts=N
     iid = next_id(state)
     if priority is None:
         priority = 'YourManager' in (to or '').lower()
+    if not node:
+        inherited = _inherit_node(state, text, to, channel, permalink, source_ref)
+        if inherited:
+            node, node_why = inherited
     state['items'][iid] = {
         'id': iid, 'text': (text or '')[:600], 'to': to or '',
         'to_slug': resolve_person_slug(to) if to else '',
-        'channel': channel, 'channel_name': channel_name,
+        'channel': channel, 'channel_name': channel_name, 'ts': ts,
         'thread_ts': thread_ts, 'permalink': permalink or '',
         'due': due, 'project': project,
         # Work-tree node. Unattended ingestion paths file as 'unfiled' with the
@@ -687,7 +784,68 @@ def create_item(state, text, to='', channel=None, channel_name=None, thread_ts=N
         'first_seen': time.time(), 'closed_at': None, 'closed_by': None,
         'priority': bool(priority), 'notes': notes or [],
     }
+    _event(state['items'][iid], 'add', f"{source_type}: {(text or '')[:140]}", link=permalink or '')
     return state['items'][iid]
+
+NODE_INHERIT_SCORE = DUP_BAND   # similar enough to share a node with a filed record
+
+def _channel_of(channel, permalink, source_ref):
+    if channel:
+        return channel
+    for url in (permalink, source_ref):
+        ch, _, _ = parse_slack_permalink(url)
+        if ch:
+            return ch
+    return None
+
+def _inherit_node(state, text, to, channel, permalink, source_ref):
+    """Auto-ingest used to write node=unfiled every time (30 Nov 2026). Take the
+    node from a FILED open near-duplicate with the same recipient, else from the
+    channel's dominant node. None keeps 'unfiled'."""
+    probe = {'to_slug': resolve_person_slug(to) if to else ''}
+    best, best_score = None, 0.0
+    if probe['to_slug']:
+        for it in state['items'].values():
+            if it.get('status') != 'open' or (it.get('node') or UNFILED) == UNFILED:
+                continue
+            if not it.get('to_slug') or not _compatible(probe, it):
+                continue
+            sc = _dup_score(text, it.get('text'))
+            if sc > best_score:
+                best, best_score = it, sc
+    if best is not None and best_score >= NODE_INHERIT_SCORE:
+        return best['node'], f"inherited from {best['id']} (near-duplicate, {best_score:.2f})"
+    ch = _channel_of(channel, permalink, source_ref)
+    if ch:
+        mapped = _channel_node_map(state).get(ch)
+        if mapped:
+            return mapped, f'channel-map:{ch}'
+    return None
+
+def _channel_node_map(state):
+    """channel id -> node. An explicit `channel_nodes` map in work_tree.json wins;
+    otherwise derive it from filed records: at least 2 records, 75% on one node."""
+    m = {}
+    try:
+        with open(os.path.join(BASE_DIR, 'journal', 'state', 'work_tree.json'), encoding='utf-8') as f:
+            explicit = json.load(f).get('channel_nodes')
+        if isinstance(explicit, dict):
+            m.update({k: v for k, v in explicit.items() if isinstance(v, str)})
+    except Exception:
+        pass
+    by_ch = {}
+    for it in state['items'].values():
+        node = it.get('node') or UNFILED
+        if node == UNFILED:
+            continue
+        ch = _channel_of(it.get('channel'), it.get('permalink'), (it.get('source') or {}).get('ref'))
+        if ch:
+            by_ch.setdefault(ch, Counter())[node] += 1
+    for ch, cnt in by_ch.items():
+        node, n = cnt.most_common(1)[0]
+        if ch not in m and sum(cnt.values()) >= 2 and n / sum(cnt.values()) >= 0.75:
+            m[ch] = node
+    return m
 
 # ------------------------------------------------------------- Fathom sweep --
 
@@ -766,18 +924,30 @@ def sweep_fathom(state):
 
 # -------------------------------------------------------------- Slack sweep --
 
+def _sent_row(m, source='sweep'):
+    ch = m.get('channel') or {}
+    permalink = m.get('permalink', '')
+    return {
+        'ts': m.get('ts'), 'channel': ch.get('id', ''),
+        'channel_name': '' if ch.get('is_im') else (ch.get('name') or ''),
+        'thread_ts': thread_ts_from_permalink(permalink), 'permalink': permalink,
+        'text': m.get('text', ''), 'source': source,
+    }
+
 def sweep_slack_candidates(token, state, brian_id):
-    """search.messages from:<@brian_id> since watermark -> cheap regex filter ->
-    pending_candidates. Extraction into real items happens in `extract`, not here."""
+    """search.messages from:<@brian_id> since watermark. EVERY message goes into
+    sent_log (the delivery matcher needs the non-promises: a delivery is not
+    promise-shaped), then the cheap regex filter -> pending_candidates.
+    Extraction into real items happens in `extract`, not here."""
     wm = float(state.get('slack_search_watermark') or 0)
     if wm == 0:
         wm = time.time() - FIRST_RUN_SLACK_LOOKBACK_DAYS * 86400
     newest = wm
-    page, found = 1, 0
-    while page <= 5:                       # bounded: a few pages max
+    page, found, logged = 1, 0, 0
+    while page <= SWEEP_MAX_PAGES:         # normally the watermark stops it first
         resp = slack('search.messages', token, {
             'query': f'from:<@{brian_id}>', 'sort': 'timestamp', 'sort_dir': 'desc',
-            'count': 20, 'page': page})
+            'count': 100, 'page': page})
         if not resp.get('ok'):
             print(f'  ! search.messages: {resp.get("error")}', file=sys.stderr)
             break
@@ -785,12 +955,16 @@ def sweep_slack_candidates(token, state, brian_id):
         if not matches:
             break
         stop = False
+        fresh = []
         for m in matches:
             ts = float(m.get('ts', 0))
             if ts <= wm:
                 stop = True
                 break
             newest = max(newest, ts)
+            fresh.append(m)
+        logged += sent_log.append([_sent_row(m) for m in fresh])
+        for m in fresh:
             text = m.get('text', '')
             if not COMMIT_RE.search(text):
                 continue
@@ -813,8 +987,48 @@ def sweep_slack_candidates(token, state, brian_id):
             break
         page += 1
         time.sleep(API_PAUSE)
+    else:
+        print(f'  ! sweep stopped at the {SWEEP_MAX_PAGES}-page bound before the watermark',
+              file=sys.stderr)
     state['slack_search_watermark'] = newest
+    state['last_sweep_sent_logged'] = logged
     return found
+
+def cmd_sentlog_backfill(args):
+    """Page search.messages from:<@yourhandle> back `--days` into sent_log only. No
+    watermark, no candidates: this gives the delivery matcher history."""
+    _wib_timestamp_header('sentlog-backfill')
+    token = load_token()
+    auth = slack('auth.test', token)
+    brian_id = auth.get('user_id') or BRIAN_ID_DEFAULT
+    cutoff = time.time() - args.days * 86400
+    page, seen, written = 1, 0, 0
+    while page <= SENTLOG_BACKFILL_MAX_PAGES:
+        resp = slack('search.messages', token, {
+            'query': f'from:<@{brian_id}>', 'sort': 'timestamp', 'sort_dir': 'desc',
+            'count': 100, 'page': page})
+        if not resp.get('ok'):
+            print(f'  ! search.messages page {page}: {resp.get("error")}', file=sys.stderr)
+            sys.exit(1)
+        matches = resp.get('messages', {}).get('matches', [])
+        if not matches:
+            break
+        rows, stop = [], False
+        for m in matches:
+            if float(m.get('ts', 0)) < cutoff:
+                stop = True
+                break
+            rows.append(_sent_row(m, source='backfill'))
+        seen += len(rows)
+        written += sent_log.append(rows)
+        pages_total = resp.get('messages', {}).get('paging', {}).get('pages', 1)
+        if stop or page >= pages_total:
+            break
+        page += 1
+        time.sleep(0.4)
+    kept = sent_log.prune()
+    print(f'sentlog-backfill: {seen} messages in the last {args.days} days, {written} new; '
+          f'{kept} rows in sent_log')
 
 # -------------------------------------------------------------- local sweep --
 
@@ -950,18 +1164,24 @@ def sweep_local(state):
 # --------------------------------------------------------------- auto-close --
 
 def sweep_auto_close(token, state):
-    """Mechanical only: for open items with a channel+thread_ts, check if the owner
-    posted a later message containing a completion word or a Drive/Docs link."""
+    """Mechanical only: for open items with a channel and a thread root, check if
+    the owner posted a later message containing a completion word or a Drive/Docs
+    link. A record with no thread_ts uses its own message ts as the thread root
+    (a reply to that message starts the thread), and the channel and ts are read
+    from its Slack permalink when the record has no channel field."""
     closed = 0
     for it in state['items'].values():
-        if it['status'] != 'open' or not it.get('channel') or not it.get('thread_ts'):
+        if it['status'] != 'open':
             continue
-        resp = slack('conversations.replies', token,
-                     {'channel': it['channel'], 'ts': it['thread_ts'], 'limit': 100})
+        ch, own_ts, thr = rec_slack_loc(it)
+        root = thr or own_ts
+        if not ch or not root:
+            continue
+        resp = slack('conversations.replies', token, {'channel': ch, 'ts': root, 'limit': 100})
         time.sleep(API_PAUSE)
         if not resp.get('ok'):
             continue
-        anchor_ts = float(it.get('ts') or it['thread_ts'])
+        anchor_ts = float(own_ts or root)
         for msg in resp.get('messages', []):
             if msg.get('user') != BRIAN_ID_DEFAULT:
                 continue
@@ -970,6 +1190,8 @@ def sweep_auto_close(token, state):
             text = msg.get('text', '')
             if CLOSE_WORD_RE.search(text) or DRIVE_LINK_RE.search(text):
                 it.update(status='done', closed_at=time.time(), closed_by='auto_thread')
+                _event(it, 'close', 'auto_thread: later message in the thread',
+                       link=it.get('permalink') or '')
                 closed += 1
                 break
     return closed
@@ -997,10 +1219,23 @@ def heartbeat(job, status, summary):
         print(f'  ! heartbeat failed (non-fatal): {e}', file=sys.stderr)
 
 def prune(state):
+    """Archive done/dropped records older than the retention window into
+    commitments_archive.jsonl instead of deleting them (30 Nov 2026: COM-1732 was
+    deleted after 14 days and nobody could find the delivery). `find` and
+    `closed-since` read the archive too."""
     cutoff = time.time() - CLOSED_RETENTION_DAYS * 86400
     dead = [iid for iid, it in state['items'].items()
             if it['status'] in ('done', 'dropped')
             and (it.get('closed_at') or it['first_seen']) < cutoff]
+    if dead:
+        have = {r.get('id') for r in read_archive()}
+        os.makedirs(os.path.dirname(ARCHIVE_PATH), exist_ok=True)
+        with open(ARCHIVE_PATH, 'a', encoding='utf-8') as f:
+            for iid in dead:
+                if iid in have:
+                    continue
+                row = dict(state['items'][iid], archived_at=time.time())
+                f.write(json.dumps(row, ensure_ascii=False) + '\n')
     for iid in dead:
         del state['items'][iid]
     # bound pending_candidates growth: drop anything extract should have consumed
@@ -1031,6 +1266,7 @@ def cmd_sweep(args):
         n_local = sweep_local(state)
         n_closed = sweep_auto_close(token, state)
         n_pruned = prune(state)
+        sent_log.prune()
         state['last_sweep'] = time.time()
         save_state(state)
         open_items = [i for i in state['items'].values() if i['status'] == 'open']
@@ -1102,6 +1338,7 @@ def cmd_extract(args):
             thread_ts=cand.get('thread_ts'), permalink=cand.get('permalink', ''),
             due=row.get('due') or None, source_type='slack',
             source_ref=cand.get('permalink', ''), confidence='medium',
+            ts=cand.get('ts'),
         )
         created += 1
     # remove consumed candidates (matched by the LLM, whether or not they became
@@ -1256,12 +1493,12 @@ def cmd_dedupe(args):
             elif s >= DUP_BAND:
                 band.append((s, a, b))
 
-    confirmed = set()
+    confirmed, unreviewed = set(), 0
     if band and not args.no_glm:
-        print(f'  adjudicating {len(band)} borderline pair(s) via GLM ...')
+        print(f'  adjudicating {len(band)} borderline pair(s) via the cheap model chain ...')
         pairs = [(a, b) for _, a, b in band]
-        confirmed = _glm_adjudicate(pairs)
-        print(f'  GLM: {len(confirmed)} of {len(band)} judged duplicate')
+        confirmed, unreviewed = _adjudicate(pairs)
+        print(f'  adjudicator: {len(confirmed)} of {len(band) - unreviewed} reviewed pairs judged duplicate')
 
     merges = [(s, a, b) for s, a, b in auto]
     merges += [(s, a, b) for i, (s, a, b) in enumerate(band) if i in confirmed]
@@ -1278,13 +1515,21 @@ def cmd_dedupe(args):
         done.add(secondary['id'])
 
     if not applied:
-        print('dedupe: no duplicates found')
+        if unreviewed:
+            print(f'dedupe: {unreviewed} pairs unreviewed (adjudicator failed); '
+                  f'no deterministic duplicates either. NOT "no duplicates found".')
+            sys.exit(1)
+        if band and args.no_glm:
+            print(f'dedupe: no deterministic duplicates; {len(band)} borderline pair(s) '
+                  f'not adjudicated (--no-glm)')
+        else:
+            print('dedupe: no duplicates found')
         return
 
     verb = 'merging' if args.apply else 'would merge'
     print(f'\ndedupe: {verb} {len(applied)} duplicate pair(s)\n')
     for s, primary, secondary in applied:
-        via = 'auto' if s >= DUP_AUTO else 'glm'
+        via = 'auto' if s >= DUP_AUTO else 'model'
         print(f"  [{via} {s:.2f}] keep {primary['id']}  <-  drop {secondary['id']}")
         print(f"      keep: {(primary.get('text') or '')[:96]}")
         print(f"      drop: {(secondary.get('text') or '')[:96]}")
@@ -1297,26 +1542,66 @@ def cmd_dedupe(args):
         print(f'\napplied: {len(applied)} merged -> {still_open} open')
     else:
         print('\n(dry run; re-run with --apply to write)')
+    if unreviewed:
+        print(f'dedupe: {unreviewed} pairs unreviewed (adjudicator failed)')
+        sys.exit(1)
+
+def _finish(state, it, status, note, by='manual', event=None, link=''):
+    it.update(status=status, closed_at=time.time(), closed_by=by)
+    it.pop('delivery_candidate', None)
+    if note:
+        _notes(it).append(note)
+    _event(it, event or ('close' if status == 'done' else 'drop'),
+           (note or '')[:160] or f"{status} by {by}", link=link or it.get('permalink') or '')
+
+def _siblings(state, it):
+    """Other OPEN records on the same node and recipient: likely the same promise."""
+    node = it.get('node') or UNFILED
+    if node == UNFILED:
+        return []
+    return [o for o in state['items'].values()
+            if o['id'] != it['id'] and o.get('status') == 'open'
+            and (o.get('node') or UNFILED) == node
+            and _compatible(it, o) and (o.get('to_slug') or '') == (it.get('to_slug') or '')]
 
 def cmd_close(args):
     state = load_state()
     it = state['items'].get(args.item_id)
     if not it:
         sys.exit(f'item not found: {args.item_id}')
-    it.update(status='done', closed_at=time.time(), closed_by='manual')
-    if args.note:
-        _notes(it).append(args.note)
+    ids = [args.item_id]
+    for extra in (args.also or '').split(','):
+        extra = extra.strip()
+        if not extra or extra == args.item_id:
+            continue
+        o = state['items'].get(extra)
+        if not o:
+            print(f'  ! --also: {extra} not found, skipped', file=sys.stderr)
+            continue
+        if o.get('status') != 'open':
+            print(f'  ! --also: {extra} is already {o.get("status")}, skipped', file=sys.stderr)
+            continue
+        ids.append(extra)
+    for iid in ids:
+        rec = state['items'][iid]
+        _finish(state, rec, 'done', args.note)
     save_state(state)
-    print(f'closed: {args.item_id}')
+    print(f'closed: {", ".join(ids)}')
+    if not args.also:
+        sib = _siblings(state, it)
+        if sib:
+            print(f"hint: {len(sib)} other open record(s) on node {it.get('node')} for "
+                  f"{it.get('to') or 'the same recipient'}; the same promise? "
+                  f"close with --also {','.join(o['id'] for o in sib)}")
+            for o in sib[:8]:
+                print(f"  {o['id']}: {(o.get('text') or '')[:100]}")
 
 def cmd_drop(args):
     state = load_state()
     it = state['items'].get(args.item_id)
     if not it:
         sys.exit(f'item not found: {args.item_id}')
-    it.update(status='dropped', closed_at=time.time(), closed_by='manual')
-    if args.note:
-        _notes(it).append(args.note)
+    _finish(state, it, 'dropped', args.note)
     save_state(state)
     print(f'dropped: {args.item_id}')
 
@@ -1354,6 +1639,20 @@ def cmd_reopen(args):
                 it['not_dup_of'].append(primary_id)
         it.pop('merged_into', None)
 
+    if it.get('closed_by') == 'delivery_match':
+        # the owner rejects the matcher's close: remember that message as REJECTED so
+        # the next `deliveries --apply` does not close the record on it again.
+        key = it.get('delivery_closed_key')
+        if not key:
+            for n in reversed(it.get('notes') or []):
+                mm = re.search(r'https?://\S*slack\.com/archives/[^\s"]+', str(n))
+                if mm:
+                    key = mm.group(0)
+                    break
+        if key:
+            it.setdefault('delivery_judged', {})[key] = 'REJECTED'
+        it.pop('delivery_closed_key', None)
+    it.pop('delivery_candidate', None)
     it.update(status='open', closed_at=None, closed_by=None)
     if args.note:
         _notes(it).append(args.note)
@@ -1433,10 +1732,370 @@ def cmd_report(args):
         for it in closed:
             print(f"- ~~{it['text']}~~ · {it['status']} by {it.get('closed_by', '?')}  `{it['id']}`")
 
+# ------------------------------------------------- find / closed-since --
+
+URL_RE = re.compile(r'https?://[^\s<>|)\]"]+')
+FILE_RE = re.compile(r'\b[\w.-]+\.(?:md|pdf|xlsx?|docx?|csv|html|pptx?|mp4)\b', re.IGNORECASE)
+KEY_RE = re.compile(r'\b[A-Z]{2,6}-\d{1,6}\b')
+LEDGER_ID_PREFIXES = ('COM-', 'WAIT-', 'DEC-', 'CHASE-')
+
+def _wib_str(ts):
+    if not ts:
+        return '-'
+    return (datetime.fromtimestamp(float(ts), timezone.utc)
+            + timedelta(hours=WIB_OFFSET_HOURS)).strftime('%d %b %H:%M WIB')
+
+def _note_list(r):
+    n = r.get('notes')
+    return n if isinstance(n, list) else ([n] if n else [])
+
+def _rec_urls(r):
+    blob = ' '.join([r.get('permalink') or '', (r.get('source') or {}).get('ref') or '',
+                     ((r.get('delivery_candidate') or {}).get('permalink') or '')]
+                    + [str(n) for n in _note_list(r)])
+    seen, out = set(), []
+    for u in URL_RE.findall(blob):
+        u = u.rstrip('.,;')
+        if u not in seen:
+            seen.add(u)
+            out.append(u)
+    return out
+
+def _print_record(r):
+    st = r.get('status')
+    when = f" {_wib_str(r.get('closed_at'))} by {r.get('closed_by')}" if st != 'open' else \
+        f" opened {_wib_str(r.get('first_seen'))}"
+    print(f"{r.get('id')} [{st}{when}] to={r.get('to') or '-'} node={r.get('node') or UNFILED}"
+          f"{' (archived)' if r.get('archived_at') else ''}")
+    print(f"  {(r.get('text') or '')[:200]}")
+    urls = _rec_urls(r)
+    if r.get('permalink', '').startswith('http'):
+        print(f"  permalink: {r['permalink']}")
+    for u in [x for x in urls if x != r.get('permalink')][:3]:
+        print(f"  link: {u}")
+    for n in _note_list(r)[-2:]:
+        print(f"  note: {str(n)[:300]}")
+
+def cmd_find(args):
+    """Search open AND closed records, including the archive of pruned ones."""
+    words = [w.lower() for w in re.findall(r'[\w-]+', args.query) if len(w) >= 3] or \
+        [w.lower() for w in re.findall(r'[\w-]+', args.query)]
+    if not words:
+        sys.exit('give some words to search for')
+    state = load_state()
+    cutoff = time.time() - args.days * 86400 if args.days else 0
+    hits = []
+    for r in all_records(state):
+        if args.closed_only and r.get('status') == 'open':
+            continue
+        ref_ts = r.get('closed_at') or r.get('first_seen') or 0
+        if cutoff and ref_ts < cutoff:
+            continue
+        blob = ' '.join([r.get('id') or '', r.get('text') or '', r.get('to') or '',
+                         r.get('done_when') or '', r.get('project') or '', r.get('node') or '',
+                         r.get('permalink') or '', ' '.join(str(n) for n in _note_list(r))]).lower()
+        if all(w in blob for w in words):
+            hits.append(r)
+    hits.sort(key=lambda r: -(r.get('closed_at') or r.get('first_seen') or 0))
+    if not hits:
+        print(f'find: nothing for "{args.query}" in {len(state["items"])} live + '
+              f'{len(read_archive())} archived records')
+        return
+    print(f'find "{args.query}": {len(hits)} record(s)\n')
+    for r in hits[:args.limit]:
+        _print_record(r)
+        print()
+
+def cmd_closed_since(args):
+    """Records closed in the last --days (done or dropped), with their notes.
+    Weekly planning reads this so a delivery closed on Thursday is not reported
+    open on Monday. Merge-duplicates (closed_by=dedupe) are counted, not listed."""
+    state = load_state()
+    cutoff = time.time() - args.days * 86400
+    rows = [r for r in all_records(state)
+            if r.get('status') in ('done', 'dropped') and (r.get('closed_at') or 0) >= cutoff]
+    dupes = [r for r in rows if r.get('closed_by') == 'dedupe']
+    rows = [r for r in rows if r.get('closed_by') != 'dedupe']
+    rows.sort(key=lambda r: -(r.get('closed_at') or 0))
+    print(f'## Closed in the last {args.days} days: {len(rows)} record(s)'
+          f'{f" (+{len(dupes)} merged duplicates not listed)" if dupes else ""}\n')
+    for r in rows:
+        _print_record(r)
+        print()
+
+# ------------------------------------------------------------- deliveries --
+
+_ROSTER = None
+
+def _people_roster():
+    global _ROSTER
+    if _ROSTER is None:
+        try:
+            with open(PEOPLE_PATH, encoding='utf-8') as f:
+                _ROSTER = json.load(f).get('people', {})
+        except Exception:
+            _ROSTER = {}
+    return _ROSTER
+
+def _person_ids(to):
+    """Slack user ids for the people a record is addressed to: roster slack_id,
+    then the Slack directory by exact real or display name."""
+    ids = set()
+    roster, lookup = _people_roster(), _load_person_lookup()
+    parts = [x.strip() for x in re.split(r',|&|/|\band\b|\bvia\b|\bcc\b',
+                                         re.sub(r'\([^)]*\)', '', to or '')) if x.strip()]
+    for part in parts:
+        slug = lookup.get(part.lower()) or resolve_person_slug(part)
+        sid = (roster.get(slug) or {}).get('slack_id')
+        if sid:
+            ids.add(sid)
+        for uid, u in _slack_users().items():
+            if part.lower() in {(u.get('name') or '').lower(), (u.get('display_name') or '').lower()}:
+                ids.add(uid)
+    return ids
+
+def _artifact_terms(it):
+    src = ' '.join([it.get('done_when') or '', it.get('text') or ''])
+    terms = {re.sub(r'^https?://', '', u.rstrip('.,;')).lower() for u in URL_RE.findall(src)}
+    terms.update(f.lower() for f in FILE_RE.findall(src))
+    terms.update(k.lower() for k in KEY_RE.findall(src) if not k.startswith(LEDGER_ID_PREFIXES))
+    return terms
+
+def _norm_q(x):
+    return re.sub(r'\s+', ' ', (x or '')).strip().lower()
+
+# Words that say "deliver something" but not WHAT. A sent message sharing only
+# these with a record is not evidence (30 Nov 2026: "send" alone linked COM-1760
+# and COM-1761 to an unrelated Teammate reply).
+_DELIVERY_GENERIC = {'send', 'share', 'post', 'give', 'provide', 'deliver', 'receive', 'receives',
+                     'today', 'tomorrow', 'tonight', 'eod', 'asap', 'week', 'monday', 'tuesday',
+                     'wednesday', 'thursday', 'friday', 'saturday', 'sunday', 'update', 'follow',
+                     'check', 'confirm', 'confirms', 'please', 'by', 'mom', 'md', 'notes', 'meeting'}
+
+_MENTION_RE = re.compile(r'<[@!][^>]*>')
+
+def _strip_mentions(text):
+    """Slack mention tokens (<@U123ABC>) are ids, not content words."""
+    return _MENTION_RE.sub(' ', text or '')
+
+def _delivery_tokens(it):
+    """Content words of a record for delivery matching: text, done_when and the
+    topic words in a meeting-file source name (SAIB_Aseel_Platform_Estimate_MOM.md
+    -> saib aseel platform estimate), minus generic delivery verbs and dates."""
+    src = it.get('source') or {}
+    ref = src.get('ref') if isinstance(src, dict) else ''
+    topic = ''
+    if ref and not str(ref).startswith('http'):
+        stem = os.path.splitext(os.path.basename(str(ref)))[0]
+        topic = re.sub(r'\d{4}-\d{2}-\d{2}', ' ', stem).replace('_', ' ').replace('-', ' ')
+    toks = _dup_tokens(_strip_mentions(' '.join([it.get('text') or '', it.get('done_when') or '', topic])))
+    return {t for t in toks if t not in _DELIVERY_GENERIC and not t.isdigit()}
+
+def score_delivery(it, msg, person_ids, terms, rec_tokens):
+    """Link a sent message to an open record. Returns a dict with the hard links,
+    the soft word overlap and a tier: strong | medium | None."""
+    hard = []
+    if person_ids & set(msg.get('mentions') or []):
+        hard.append('recipient tagged')
+    ch, own_ts, thr = rec_slack_loc(it)
+    if ch and msg.get('channel') == ch and not str(ch).startswith('D'):
+        hard.append('same channel')   # a DM channel is shared by every topic with that person
+    roots = {x for x in (thr, own_ts) if x}
+    if roots and (msg.get('thread_ts') in roots):
+        hard.append('same thread')
+    low = (msg.get('text') or '').lower()
+    if any(t in low for t in terms):
+        hard.append('artifact named')
+    mt = _dup_tokens(_strip_mentions(msg.get('text') or ''))
+    inter = rec_tokens & mt
+    overlap = len(inter) / len(rec_tokens) if rec_tokens else 0.0
+    tier = None
+    if hard and len(inter) >= 2 and overlap >= 0.25:
+        tier = 'strong'
+    elif (hard and len(inter) >= 2) or (len(inter) >= 3 and overlap >= 0.5):
+        tier = 'medium'
+    return {'hard': hard, 'overlap': round(overlap, 2), 'shared': sorted(inter)[:8], 'tier': tier,
+            'msg': msg}
+
+JUDGE_PROMPT = """You judge whether a Slack message the owner SENT delivers a commitment he made.
+
+Commitment {rid}, made {opened}: "{ask}"
+Promised to: {to}
+{done_when}
+The message, sent {when} in {where}:
+\"\"\"
+{text}
+\"\"\"
+
+Verdict:
+DELIVERED = the message itself hands over what was promised (the deliverable, or a link to it) to the right person or audience.
+PARTIAL = only part of it, a progress update, a mention without handing it over, or it went to a different audience than promised.
+NOT = unrelated, or it only discusses the topic.
+
+Return ONLY JSON: {{"verdict": "DELIVERED" | "PARTIAL" | "NOT", "quote": "<exact words copied from the message that prove the verdict, or empty>", "reason": "<one sentence, 25 words or fewer>"}}
+The quote must be copied character for character from the message."""
+
+def _jverdict(entry):
+    """Verdict string of a delivery_judged entry (legacy entries are bare strings)."""
+    if isinstance(entry, dict):
+        return entry.get('verdict')
+    return entry
+
+def judge_delivery(it, sc):
+    msg = sc['msg']
+    prompt = JUDGE_PROMPT.format(
+        rid=it['id'], opened=_wib_str(it.get('first_seen')), ask=(it.get('text') or '')[:600],
+        to=it.get('to') or '-',
+        done_when=(f"It counts as delivered when: {it['done_when']}\n" if it.get('done_when') else ''),
+        when=_wib_str(msg.get('ts')),
+        where=(('#' + msg['channel_name']) if msg.get('channel_name') else msg.get('channel') or '?')
+        + (' (thread reply)' if msg.get('thread_ts') else ''),
+        text=(msg.get('text') or '')[:3000])
+    obj, meta = ask_json(prompt, required=('verdict', 'quote', 'reason'), label='delivery-judge', timeout=150)
+    if not isinstance(obj, dict):
+        return None
+    verdict = str(obj.get('verdict') or '').upper()
+    if verdict not in ('DELIVERED', 'PARTIAL', 'NOT'):
+        return None
+    quote = (obj.get('quote') or '').strip()
+    verified = len(_norm_q(quote)) >= 8 and _norm_q(quote) in _norm_q(msg.get('text'))
+    return {'verdict': verdict, 'quote': quote[:240], 'verified': verified,
+            'reason': obj.get('reason'), 'model': meta.get('model')}
+
+def cmd_deliveries(args):
+    """Match the owner's sent messages against OPEN commitments (see module docstring).
+
+    Dry run unless --apply. DELIVERED with a verbatim-verified quote closes the
+    record; PARTIAL, an unverifiable quote or a medium score only sets
+    delivery_candidate. Judge failure is loud: "N candidates unjudged", exit 1."""
+    state = load_state()
+    msgs = sent_log.load(days=args.days)
+    if not msgs:
+        print('deliveries: sent_log is empty; run `sentlog-backfill --days 30` first', file=sys.stderr)
+        sys.exit(1)
+    now = time.time()
+    results, unjudged, judge_calls, closed, flagged = [], 0, 0, 0, 0
+    would_judge = []
+    # newest records first: the judge-call budget goes to what the owner cares about now
+    opens = sorted((i for i in state['items'].values() if i.get('status') == 'open'),
+                   key=lambda i: float(i.get('first_seen') or 0), reverse=True)
+    key_of = lambda m: m.get('permalink') or m['ts']
+    for it in opens:
+        ids = _person_ids(it.get('to'))
+        terms = _artifact_terms(it)
+        rec_tokens = _delivery_tokens(it)
+        _, own_ts, _ = rec_slack_loc(it)
+        judged = it.get('delivery_judged') or {}
+        dc = it.get('delivery_candidate')
+        if isinstance(dc, dict) and _jverdict(judged.get(dc.get('permalink'))) in ('NOT', 'REJECTED'):
+            it.pop('delivery_candidate', None)   # the flagged message was judged not a delivery
+        scored = []
+        for m in msgs:
+            if float(m.get('ts') or 0) <= float(it.get('first_seen') or 0):
+                continue
+            if own_ts and m.get('ts') == own_ts:
+                continue
+            sc = score_delivery(it, m, ids, terms, rec_tokens)
+            if sc['tier']:
+                scored.append(sc)
+        if not scored:
+            continue
+        scored.sort(key=lambda x: (x['tier'] == 'strong', len(x['hard']), x['overlap']), reverse=True)
+        outcome = None
+        # drop messages already ruled out BEFORE taking the top 2
+        live = [x for x in scored if _jverdict(judged.get(key_of(x['msg']))) not in ('NOT', 'REJECTED')]
+        for sc in [x for x in live if x['tier'] == 'strong'][:2]:
+            k = key_of(sc['msg'])
+            cached = judged.get(k)
+            if isinstance(cached, dict) and not args.rejudge:
+                j = {'verdict': cached.get('verdict'), 'quote': cached.get('quote') or '',
+                     'verified': bool(cached.get('verified')), 'reason': cached.get('reason'),
+                     'model': 'cache'}
+            else:
+                if args.no_judge:
+                    would_judge.append((it['id'], sc))
+                    continue
+                if judge_calls >= DELIVERY_JUDGE_MAX:
+                    unjudged += 1
+                    continue
+                judge_calls += 1
+                j = judge_delivery(it, sc)
+                if j is None:
+                    unjudged += 1
+                    print(f"  ! {it['id']}: judge failed on {sc['msg'].get('permalink')}", file=sys.stderr)
+                    continue
+                judged[k] = {'verdict': j['verdict'], 'verified': j['verified'], 'quote': j['quote'],
+                             'reason': j.get('reason'), 'at': now}
+                it['delivery_judged'] = judged
+            sc['judge'] = j
+            if j['verdict'] == 'NOT':
+                continue
+            if j['verdict'] == 'DELIVERED' and j['verified']:
+                outcome = ('close', sc)
+                break
+            outcome = outcome or ('candidate', sc)   # PARTIAL, or DELIVERED with an unverifiable quote
+        if outcome is None:
+            med = next((x for x in live if x['tier'] == 'medium'), None)
+            if med and not any(x['tier'] == 'strong' for x in scored):
+                outcome = ('candidate', med)
+        if outcome is None:
+            continue
+        action, sc = outcome
+        m, j = sc['msg'], sc.get('judge')
+        row = {'id': it['id'], 'action': action, 'tier': sc['tier'], 'links': sc['hard'],
+               'overlap': sc['overlap'], 'permalink': m.get('permalink'), 'sent': _wib_str(m.get('ts')),
+               'verdict': j['verdict'] if j else None, 'quote': (j or {}).get('quote'),
+               'verified': (j or {}).get('verified'), 'reason': (j or {}).get('reason')}
+        results.append(row)
+        if action == 'close':
+            note = f'Delivered {_wib_str(m.get("ts"))}: {m.get("permalink")} "{j["quote"]}"'
+            if args.apply:
+                _finish(state, it, 'done', note, by='delivery_match', event='delivered',
+                        link=m.get('permalink') or '')
+                it['delivery_closed_key'] = key_of(m)
+            closed += 1
+        else:
+            cand = {'permalink': m.get('permalink'), 'at': now,
+                    'quote': (j or {}).get('quote') if j and j['verified'] else None,
+                    'score': sc['overlap'], 'verdict': j['verdict'] if j else 'unjudged-medium'}
+            if args.apply and (it.get('delivery_candidate') or {}).get('permalink') != cand['permalink']:
+                it['delivery_candidate'] = cand
+                _event(it, 'delivery_candidate',
+                       f"{cand['verdict']}: {cand.get('quote') or ('overlap %.2f' % sc['overlap'])}"[:160],
+                       link=m.get('permalink') or '')
+            flagged += 1
+    if args.apply:
+        save_state(state)
+    if args.json:
+        print(json.dumps({'results': results, 'unjudged': unjudged, 'applied': bool(args.apply)},
+                         ensure_ascii=False, indent=1))
+    else:
+        verb = '' if args.apply else 'would '
+        for r in results:
+            if r['action'] == 'close':
+                print(f"{r['id']}  DELIVERED  {verb}close  [{', '.join(r['links'])}; overlap {r['overlap']}]")
+                print(f"    {r['sent']}  {r['permalink']}")
+                print(f"    quote: \"{r['quote']}\"")
+            else:
+                what = (r['verdict'] or 'medium score') + (f", quote verified" if r['verified'] else '')
+                print(f"{r['id']}  CANDIDATE ({what})  {verb}flag  [{', '.join(r['links']) or 'words only'}; overlap {r['overlap']}]")
+                print(f"    {r['sent']}  {r['permalink']}")
+                if r['quote']:
+                    print(f"    quote: \"{r['quote']}\"")
+        for rid, sc in would_judge:
+            print(f"{rid}  would judge  [{', '.join(sc['hard'])}; overlap {sc['overlap']}]  {sc['msg'].get('permalink')}")
+        print(f"\ndeliveries: {len(opens)} open records vs {len(msgs)} sent messages -> "
+              f"{closed} {'closed' if args.apply else 'to close'}, {flagged} "
+              f"{'flagged' if args.apply else 'to flag'}, {judge_calls} judge call(s)"
+              f"{'' if args.apply else '  (dry run; --apply writes)'}")
+    if unjudged:
+        print(f'{unjudged} candidates unjudged', file=sys.stderr if args.json else sys.stdout)
+        sys.exit(1)
+
 # -------------------------------------------------------------------- main --
 
 def main():
-    p = argparse.ArgumentParser(description='Outbound commitments ledger')
+    p = argparse.ArgumentParser(description='Outbound commitments ledger', allow_abbrev=False)
     sub = p.add_subparsers(dest='cmd')
 
     sub.add_parser('sweep')
@@ -1473,6 +2132,8 @@ def main():
     cp = sub.add_parser('close')
     cp.add_argument('item_id')
     cp.add_argument('--note', default=None)
+    cp.add_argument('--also', default=None,
+                    help='comma-separated record ids closed with the same note (same promise)')
 
     dp = sub.add_parser('drop')
     dp.add_argument('item_id')
@@ -1498,14 +2159,37 @@ def main():
     ddp.add_argument('--no-glm', action='store_true',
                      help='deterministic matches only; skip GLM adjudication')
 
+    dv = sub.add_parser('deliveries', help='match the owner\'s sent messages to open commitments')
+    dv.add_argument('--apply', action='store_true', help='close verified deliveries, flag candidates')
+    dv.add_argument('--days', type=int, default=30)
+    dv.add_argument('--json', action='store_true')
+    dv.add_argument('--rejudge', action='store_true', help='ignore cached verdicts and call the judge again')
+    dv.add_argument('--no-judge', action='store_true', help='score only, no model calls; list what would be judged')
+
+    sb = sub.add_parser('sentlog-backfill', help='fill sent_log from Slack history (no candidates)')
+    sb.add_argument('--days', type=int, default=30)
+
+    fp = sub.add_parser('find', help='search open AND closed records, incl. the archive')
+    fp.add_argument('query')
+    fp.add_argument('--closed-only', action='store_true')
+    fp.add_argument('--days', type=int, default=0, help='only records closed (or opened) in the last N days')
+    fp.add_argument('--limit', type=int, default=20)
+
+    cs = sub.add_parser('closed-since', help='records closed in the last N days, with notes')
+    cs.add_argument('--days', type=int, default=7)
+
+    for _sp in sub.choices.values():
+        _sp.allow_abbrev = False   # `--app` must not slip past the '--apply' lock check
     args = p.parse_args()
     {'sweep': cmd_sweep, 'extract': cmd_extract, 'add': cmd_add,
      'close': cmd_close, 'drop': cmd_drop, 'reopen': cmd_reopen,
      'report': cmd_report, 'link': cmd_link, 'unlink': cmd_unlink,
      'dedupe': cmd_dedupe, 'refile': cmd_refile, 'set-done': cmd_set_done,
+     'deliveries': cmd_deliveries, 'sentlog-backfill': cmd_sentlog_backfill,
+     'find': cmd_find, 'closed-since': cmd_closed_since,
      }.get(args.cmd or 'sweep', cmd_sweep)(args)
 
-READONLY_CMDS = {'report'}
+READONLY_CMDS = {'report', 'find', 'closed-since', 'sentlog-backfill'}
 
 if __name__ == '__main__':
     # Serialise mutating runs. load_state/save_state is a read-modify-write
@@ -1513,7 +2197,9 @@ if __name__ == '__main__':
     # overlapping runs otherwise silently drop whichever record was written
     # first. See .agent/scripts/ledger_lock.py for the incident this comes from.
     _cmd = next((a for a in sys.argv[1:] if not a.startswith('-')), None)
-    if _cmd in READONLY_CMDS:
+    if (_cmd in READONLY_CMDS or STATE_OVERRIDE
+            or (_cmd == 'deliveries' and '--apply' not in sys.argv)):
+        # read-only, or a test run on a temp state file: no lock, no git sync
         main()
     else:
         sys.path.insert(0, os.path.join(BASE_DIR, '.agent', 'scripts'))
