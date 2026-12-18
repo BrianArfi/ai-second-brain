@@ -52,6 +52,41 @@ term up in your own file. CI can use the same list through the repo secret
 `.harness-audit-skip` (repo root) lists path prefixes that are not scanned: legal files
 and test fixtures for leak detectors. Keep it short and put no names in it.
 
+## pull (bring harness files into a consumer checkout)
+
+```
+harness-tools pull --source <harness checkout> --target <consumer checkout> \
+                   [--manifest FILE] [--psb-owned FILE] [--apply] [--verbose]
+```
+
+The manifest (`harness-manifest.toml` at the repo root, the default) lists glob entries
+(`path`, optional `dest`) and `exclude` globs. Only files git tracks in the source travel.
+`*` stays inside one path segment, `**` crosses segments. `dest` replaces the literal
+directory prefix of a glob (or is the destination file for an exact path); without it the
+path is the same in the target.
+
+The consumer keeps a list of paths it does not take: one glob per line, `#` comments,
+default `TARGET/.harness/psb-owned.txt`. The tool fails if the list is missing. A path that
+matches is skipped, whether the file exists in the target or not.
+
+Per file that is not skipped (S = source hash, T = target hash, L = hash in the lock file
+`TARGET/.harness/harness.lock.json` from the last pull):
+
+| state | result |
+|---|---|
+| target missing | add |
+| T equals S | unchanged (the lock records S) |
+| T differs, L equals T | update (nobody edited the target since the last pull) |
+| T differs, L differs or missing | conflict: not overwritten, move the edit to the harness repo |
+
+Default is a dry run: nothing is written, not even the lock. `--apply` copies (through a
+temp file and a rename) and writes the lock only when it changed, so a second run is a
+no-op. Target files are never deleted. Exit 0 ok, 1 conflicts, 2 error. Output is counts and
+paths, never file contents.
+
+To hand a consumer file to the harness: copy the harness version over the consumer file by
+hand, then drop its line from the psb-owned list. The next pull records the baseline.
+
 ## Build and test
 
 ```

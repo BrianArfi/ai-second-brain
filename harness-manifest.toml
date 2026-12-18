@@ -1,0 +1,74 @@
+# harness-manifest.toml
+#
+# The files this repository distributes to a consumer checkout with
+#   harness-tools pull --source <this checkout> --target <consumer checkout>
+#
+# A consumer keeps its own list of paths it does not take (the psb-owned list,
+# default TARGET/.harness/psb-owned.txt). A path in that list is never touched,
+# so a consumer can keep a private variant of any file named here. This manifest
+# stays generic on purpose: it names no consumer.
+#
+# Paths are relative to the repository root. `*` stays inside one path segment,
+# `**` crosses segments. An entry may carry `dest` (see tools/harness-tools/README.md);
+# none does today, so every file lands at the same path in the target.
+#
+# Only tracked files travel (git ls-files in the source). Root files such as
+# README.md, CHANGELOG.md, install.sh, CLAUDE.md.template and .claude/settings.json
+# are the harness repo's own front matter and wiring, so they are not listed.
+
+exclude = [
+  "**/__pycache__/**",
+  "**/*.pyc",
+  "**/.DS_Store",
+]
+
+# Skills (generic source). A consumer lists the skills it keeps its own copy of.
+[[entry]]
+path = ".agent/skills/**"
+
+# Helper scripts, workflows and protocols.
+[[entry]]
+path = ".agent/scripts/**"
+
+[[entry]]
+path = ".agent/workflows/**"
+
+[[entry]]
+path = ".agent/protocols/**"
+
+# Claude Code entry points: commands, agents, hooks, shared assets.
+[[entry]]
+path = ".claude/commands/**"
+
+[[entry]]
+path = ".claude/agents/**"
+
+[[entry]]
+path = ".claude/hooks/**"
+
+[[entry]]
+path = ".claude/assets/**"
+
+# Documentation, templates and the setup wizard.
+[[entry]]
+path = "docs/**"
+
+[[entry]]
+path = "templates/**"
+
+[[entry]]
+path = "setup/**"
+
+# Shipped tools: meeting recorder, Rust auto-join recorder, dashboard.
+[[entry]]
+path = "meeting-recorder/**"
+
+[[entry]]
+path = "meetbot/**"
+
+[[entry]]
+path = "dashboard/**"
+
+# Curated top-level helper scripts.
+[[entry]]
+path = "scripts/**"

@@ -4,12 +4,19 @@
 //!                       [--no-denylist] [--require-denylist] [--skip-file FILE]
 //!                       [--no-skip-file]
 //!
+//!   harness-tools pull --source DIR --target DIR [--manifest FILE] [--psb-owned FILE]
+//!                      [--apply] [--verbose]
+//!
+//! `pull` brings the files listed in harness-manifest.toml from the harness checkout into a
+//! consumer checkout (dry run by default; see pull.rs). Exit 0 ok, 1 conflicts, 2 error.
+//!
 //! `audit` is the leak fence. Without PATH or REV it scans the files git tracks in
 //! ROOT (default: the current directory). With PATH it scans that file or directory.
 //! With --rev it scans the committed tree of REV, which is what a push sends.
 //! Exit 0 clean, 1 findings, 2 usage or setup error.
 
 mod audit;
+mod pull;
 
 use audit::{parse_skip_list, Auditor, Denylist, Finding};
 use std::io::{BufRead, BufReader, Read, Write};
@@ -32,7 +39,9 @@ struct Opts {
 fn usage() -> ExitCode {
     eprintln!(
         "usage: harness-tools audit [PATH] [--rev REV] [--root DIR] [--denylist FILE] \
-         [--no-denylist] [--require-denylist] [--skip-file FILE] [--no-skip-file]"
+         [--no-denylist] [--require-denylist] [--skip-file FILE] [--no-skip-file]\n       \
+         harness-tools pull --source DIR --target DIR [--manifest FILE] [--psb-owned FILE] \
+         [--apply] [--verbose]"
     );
     ExitCode::from(2)
 }
@@ -246,6 +255,13 @@ fn main() -> ExitCode {
             Ok(c) => c,
             Err(e) => {
                 eprintln!("harness-tools audit: {e}");
+                ExitCode::from(2)
+            }
+        },
+        Some("pull") => match pull::run_cli(&args[1..]) {
+            Ok(c) => ExitCode::from(c),
+            Err(e) => {
+                eprintln!("harness-tools pull: {e}");
                 ExitCode::from(2)
             }
         },
