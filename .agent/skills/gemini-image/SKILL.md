@@ -5,6 +5,8 @@ description: Generate images through the Google Gemini and Imagen APIs. Use for 
 
 # gemini-image
 
+If LOCAL.md exists in this folder, read it first: it holds this workspace's own names, paths and ids.
+
 Generates image files from a text prompt.
 
 ## Two backends, and when each one wins

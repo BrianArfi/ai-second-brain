@@ -3,7 +3,9 @@ name: ulw
 description: "Ultrawork mode. Plan, fan out parallel subagents, self-verify, drive to an explicit definition of done. For multi-part knowledge work (reports, PRDs, research sweeps, multi-step ops). Triggers: ulw, ultrawork, /ulw."
 ---
 
-# ULW: Ultrawork Mode (knowledge-work adaptation)
+# ULW
+
+If LOCAL.md exists in this folder, read it first: it holds this workspace's own names, paths and ids.: Ultrawork Mode (knowledge-work adaptation)
 
 The omo "ultrawork" pattern, adapted for the owner's PM and content work. Relentless, parallel, self-verifying execution toward an explicit definition of done. Reuses the routing table in CLAUDE.md (`## Subagents`) and the existing quality gates (`draft-reviewer`, `report-auditor`).
 

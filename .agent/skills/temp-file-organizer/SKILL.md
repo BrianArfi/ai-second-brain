@@ -5,6 +5,8 @@ description: Automatically detects and organizes stray temp/debug/output files i
 
 # Temp File Organizer
 
+If LOCAL.md exists in this folder, read it first: it holds this workspace's own names, paths and ids.
+
 ## Purpose
 
 During daily work, scripts and tools generate temp files (`.txt`, `.log`, `.json`, `.html`, `.csv`, `.bat`) in the Product Repo root. This skill detects those stray files and moves them into the `_temp/` directory, categorized by type.
@@ -18,7 +20,7 @@ During daily work, scripts and tools generate temp files (`.txt`, `.log`, `.json
 
 ### Step 1: Scan Root for Stray Files
 
-Scan `c:\Users\you\Product Repo\` (root only, not subdirectories) for files that **should not be there**. 
+Scan the workspace repo root (path in LOCAL.md if given; otherwise the repository root) (root only, not subdirectories) for files that **should not be there**. 
 
 **Files that STAY at root** (whitelist):
 - `Dashboard.md`

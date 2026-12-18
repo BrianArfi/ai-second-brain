@@ -20,6 +20,8 @@ exclude = [
   "**/__pycache__/**",
   "**/*.pyc",
   "**/.DS_Store",
+  # A consumer-only note next to a generic skill; never distributed, never compared.
+  "**/LOCAL.md",
 ]
 
 # Skills (generic source). A consumer lists the skills it keeps its own copy of.

@@ -5,10 +5,12 @@ description: Turns the owner's task-comments (by:"owner" comments on dashboard t
 
 # Command Queue
 
-the owner writes commands as comments on dashboard tickets (`journal/state/tickets.json`,
+If LOCAL.md exists in this folder, read it first: it holds this workspace's own names, paths and ids. Here it sets `owner_id:` (the `by` value of the owner's comments; env `COMMAND_QUEUE_OWNER_ID` overrides it; default `owner`).
+
+The owner writes commands as comments on dashboard tickets (`journal/state/tickets.json`,
 `comments[]` with `by:"owner"`). Before this, nothing executed them — they sat as
 context until a session happened to read the ticket, so most were never actioned
-(e.g. S-06 "cek status di jira…", ME-EARN-Teammate-DESIGN "ask Teammate for an update…").
+(e.g. S-06 "cek status di jira…", PROJ-12-DESIGN "ask a teammate for an update…").
 
 This skill closes that gap: it picks up new command-comments and auto-dispatches a
 detached `claude -p` worker to do the work, choosing the model+effort by task category.

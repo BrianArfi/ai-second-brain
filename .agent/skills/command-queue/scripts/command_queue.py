@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """command_queue.py — turn the owner's task comments into auto-dispatched headless claude runs.
 
-the owner writes commands as comments on dashboard tickets (stored in tickets.json as
+The owner writes commands as comments on dashboard tickets (stored in tickets.json as
 `comments[]` with by:"owner"). Nothing used to execute them — they just sat as
 context until a session happened to read the ticket. This closes that gap:
 
@@ -23,6 +23,7 @@ stays active as a backstop. See SKILL.md for the residual-risk note.
 import argparse
 import json
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -42,6 +43,30 @@ TICKETS_PATH = os.path.join(BASE_DIR, 'journal', 'state', 'tickets.json')
 QUEUE_PATH = os.path.join(BASE_DIR, 'journal', 'state', 'command_queue.json')
 DRAFTS_DIR = os.path.join(BASE_DIR, 'journal', 'ai_drafts')
 RUNS_DIR = os.path.join(BASE_DIR, 'journal', 'ai_runs')
+
+
+def _owner_id():
+    """The `by` value that marks the owner's command comments.
+
+    Order: env COMMAND_QUEUE_OWNER_ID, then an `owner_id: <value>` line in this
+    skill's LOCAL.md, then the generic default 'owner'.
+    """
+    env = os.environ.get('COMMAND_QUEUE_OWNER_ID', '').strip()
+    if env:
+        return env
+    local = os.path.join(os.path.dirname(__file__), '..', 'LOCAL.md')
+    try:
+        with open(local, encoding='utf-8') as fh:
+            for line in fh:
+                m = re.match(r'\s*[-*]?\s*owner_id\s*:\s*(\S+)', line)
+                if m:
+                    return m.group(1).strip('`"\'')
+    except OSError:
+        pass
+    return 'owner'
+
+
+OWNER_ID = _owner_id()
 
 MAX_RUNNING = 2          # never more than N concurrent workers
 STALE_MIN = 45           # a "running" worker older than this stops blocking a slot
@@ -142,7 +167,7 @@ def cmd_scan(_args):
     for t in _tickets():
         tid = t.get('id') or ''
         for c in (t.get('comments') or []):
-            if c.get('by') != 'owner':
+            if c.get('by') != OWNER_ID:
                 continue
             ts = c.get('ts_wib') or ''
             key = f'{tid}:{ts}'

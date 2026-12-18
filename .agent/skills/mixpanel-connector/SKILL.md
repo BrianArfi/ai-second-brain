@@ -5,6 +5,8 @@ description: Connector for Mixpanel analytics — track events, read data, query
 
 # Mixpanel Connector Skill
 
+If LOCAL.md exists in this folder, read it first: it holds this workspace's own names, paths and ids.
+
 Enables the agent to interact with Mixpanel via REST API.
 
 ## Setup

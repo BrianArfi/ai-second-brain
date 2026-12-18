@@ -73,6 +73,7 @@ watcher_heartbeat.json
 vexa_state.json
 .agent/harness.json
 .agent/skills/*/config.json
+.agent/skills/*/LOCAL.md
 .agent/skills/achievements-tracker/LOCAL.md
 .agent/skills/sweep-engine/runs/
 .agent/skills/sweep-engine/eval/
