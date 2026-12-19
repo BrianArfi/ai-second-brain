@@ -14,9 +14,6 @@
       ".agent/skills/no-ai-slop/ste.md",
       ".agent/skills/no-emdash/SKILL.md"
     ],
-    "commands": [
-      ".claude/commands/no-ai-slop.md"
-    ],
     "hooks": [
       ".claude/hooks/send_slop_guard.py",
       ".claude/hooks/emdash_guard.py"
@@ -28,6 +25,6 @@
     "  PostToolUse matcher Write|Edit    -> python3 .claude/hooks/emdash_guard.py",
     "Then paste the Quality Gates section from CLAUDE.md.template into your CLAUDE.md, so the rules run without being asked for.",
     "To drop Simplified Technical English, delete the STE subsection from that block and delete .agent/skills/no-ai-slop/ste.md. The rest keeps working.",
-    "Check it: echo '{\"tool_input\":{\"command\":\"slack_client.py --text \\\"a - b\\\"\"}}' | python3 .claude/hooks/send_slop_guard.py"
+    "Check it: echo '{\"tool_input\":{\"command\":\"slack_client.py --text \\\"a \\u2014 b\\\"\"}}' | python3 .claude/hooks/send_slop_guard.py"
   ]
 }

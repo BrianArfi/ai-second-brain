@@ -23,8 +23,7 @@ AI writing fails in two ways, and most style guides only fix the first.
 | `.agent/skills/no-ai-slop/ste.md` | Long sentences, passive voice, idiom, synonym cycling. Simplified Technical English. Optional. |
 | `.agent/skills/no-ai-slop/eval.md` | The self-check that runs after the edit. |
 | `.agent/skills/no-emdash/SKILL.md` | The em-dash character. |
-| `.claude/commands/no-ai-slop.md` | Nothing on its own. It is the manual entry point, `/no-ai-slop`. |
-| `.claude/hooks/send_slop_guard.py` | The same rules, on outbound text, by machine. Em-dash blocks the send. Banned words, an over-budget length, and an unrequested rationale section warn. |
+| `.claude/hooks/send_slop_guard.py` | The same rules, on outbound text, by machine. Em-dash blocks the send. Banned words, an over-budget length, and an unrequested rationale section warn. It needs no other script. Inside the full harness it also checks Slack handles and Fathom links. |
 | `.claude/hooks/emdash_guard.py` | The em-dash character on its way into a repo file. |
 
 Order matters. The budget decides what belongs in the draft, then the wordlists fix the

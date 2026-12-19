@@ -38,6 +38,20 @@ Two severities, matching how the skill itself is written
                          A warning rather than a block, because a long message is
                          sometimes right and no regex can tell which one this is.
 
+  a named person with  -> permissionDecision "deny", on Slack sends only. Slack posts
+  no Slack handle         a bare "Teammate" as text: no ping, no badge, no notification, so
+                          the message sits in the channel until somebody scrolls past it.
+                          The connector already converts a typed `@Teammate`, but a draft that
+                          writes the plain name never reaches that code, and the plain name
+                          is what drafts carry. The refusal prints the exact `<@ID>` to
+                          paste, resolved by `.agent/scripts/slack_mentions.py`. Deny for
+                          the same reason as the em-dash: an "ask" never reaches a prompt
+                          under bypassPermissions. Override when the person is being talked
+                          ABOUT rather than addressed: SLOP_GUARD_ALLOW_PLAIN_NAMES=1.
+                          A name that resolves to two live accounts only warns, because
+                          the guard cannot pick between them and a block with no correct
+                          fix is a dead end.
+
 Scope: `slack_client.py` in either connector, `gmail_manager.py`, and
 `gdoc_comment.py`. Flags read: `--text`, `--text-file`, `--body`, `--body-file`,
 and the `text` fields inside `--items` JSON. Paths that never touch Bash (a
@@ -56,7 +70,67 @@ import re
 import shlex
 import sys
 
+REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 MAX_FILE_BYTES = 200_000
+
+# The em-dash and Fathom link checks live in .agent/scripts/gates/outbound.py so the
+# sending scripts (slack_client.py, gmail_manager.py, gdoc_comment.py) run the very same
+# check in-process, before their network call (Grok Bot lessons plan, B4). This hook
+# keeps the command-line parsing and the permissionDecision output.
+sys.path.insert(0, os.path.join(REPO_ROOT, '.agent', 'scripts'))
+try:
+    from gates.outbound import (  # noqa: E402
+        FATHOM_CALL_RE, FATHOM_CACHE, fathom_share_hint, fathom_refusal, dash_refusal,
+        command_allows, ENV_ALLOW_EMDASH, ENV_ALLOW_FATHOM,
+    )
+except ImportError:
+    # Standalone install (the voice pack ships this hook alone, with no .agent/scripts).
+    # Keep the one check that needs nothing else, the em-dash block, and skip the
+    # Fathom link gate, which needs the share-link cache.
+    ENV_ALLOW_EMDASH = 'SLOP_GUARD_ALLOW_EMDASH'
+    ENV_ALLOW_FATHOM = 'SLOP_GUARD_ALLOW_FATHOM_CALLS'
+
+    def command_allows(name, command):
+        return bool(re.search(r'(?<![\w-])' + re.escape(name) + r'=1(?![\w-])', command))
+
+    def fathom_refusal(text, origin, allowed=False):
+        return None
+
+    def dash_refusal(text, origin, allowed=False, extra=None):
+        if allowed:
+            return None
+        found = [c for c in ('\u2014', '\u2013') if c in (text or '')]
+        if not found:
+            return None
+        reason = (
+            'NO-AI-SLOP GATE - %s in the text about to be sent (%s). '
+            'The repo override bans em-dash and en-dash outright: reframe the '
+            'sentence rather than swapping in a hyphen, then re-run the send. '
+            'Quoting someone verbatim is the one exception: prefix the command '
+            'with SLOP_GUARD_ALLOW_EMDASH=1.'
+        ) % (' and '.join('"%s"' % c for c in found), origin)
+        if extra:
+            reason += ' Also present, fix in the same pass: ' + '; '.join(extra) + '.'
+        return reason
+
+# The Slack handle gate lives in gates/handles.py too, so `slack_client.py post` runs the
+# very same check in-process. The hook keeps the parsing and the permissionDecision.
+try:
+    from gates.handles import (  # noqa: E402
+        missing_handles, handle_refusal, ambiguous_warning, ENV_ALLOW_PLAIN_NAMES,
+    )
+except ImportError:
+    # Standalone install: the handle gate needs the Slack user index, so it is skipped.
+    ENV_ALLOW_PLAIN_NAMES = 'SLOP_GUARD_ALLOW_PLAIN_NAMES'
+
+    def missing_handles(text):
+        return [], []
+
+    def handle_refusal(origin, resolvable, ambiguous=None):
+        return None
+
+    def ambiguous_warning(ambiguous):
+        return ''
 
 # Banned outright (SKILL.md "Words to cut"). `harness` is deliberately omitted:
 # this repo calls the Claude setup "the harness" in almost every message, so
@@ -108,6 +182,94 @@ RATIONALE_LEADINS = [
     'to walk you through', 'the reason for this is', 'by way of background',
 ]
 
+# Slack only. the owner's own 1,530 Slack messages carry no heading, no table, and bold in
+# 3% of them (measured in the private workspace). A draft that opens with a heading
+# reads as a memo pasted into a chat window, which is the single most visible tell that
+# he did not write it. Warning-level: a genuinely structured message is occasionally
+# right, and this hook must not become the thing that stops a correct send.
+VOICE_PHRASES = [
+    'please find', 'kindly ', 'as discussed', 'circling back',
+    'per my last message', 'i wanted to reach out', 'just following up to see',
+    'best regards', 'kind regards', 'warm regards', 'best,', 'regards,',
+    'thanks and regards', 'looking forward to hearing', 'additionally,',
+    'furthermore,', 'that said,', 'moving forward,', 'to summarise', 'to summarize',
+    'in summary', 'to recap',
+]
+
+VOICE_STRUCTURE = [
+    (re.compile(r'(?m)^\s{0,3}#{1,6}\s+\S'), 'a markdown heading'),
+    (re.compile(r'(?m)^\s{0,3}\|.*\|'), 'a table'),
+    (re.compile(r'(?m)^\s{0,3}\*\*'), 'a bold lead-in'),
+    (re.compile(r'(?m)^\s{0,3}\*[^*\n]{1,60}\*\s*:'), 'a bold label opening a paragraph'),
+]
+
+# "ya" means "right?" (the owner, 24 Nov 2026): it belongs only on a sentence that confirms a
+# fact or asks the reader to confirm one. On a request ("can you ... ya") it is wrong: the
+# request ends with "?" instead. Warn on a request sentence that ends in ya / ya?.
+YA_ON_REQUEST = re.compile(r"(?im)\b(can|could|would|will) (you|someone|we|your)\b[^.?!\n]{0,240}?\bya\s*\??\s*$|\b(please|pls)\b[^.?!\n]{0,240}?\bya\s*\??\s*$")
+
+# The extra sentence. 31 of 150 draft corrections between 10 Aug and 27 Sep 2026 were
+# the owner cutting one added line: an offer, pressure that re-cites an old open item, or a
+# history receipt (journal/analysis/draft_feedback_baseline_2026-09-27.md, pattern 2).
+EXTRA_LINE = [
+    (re.compile(r"(?i)\b(tell me|let me know|say so)\b[^.?!\n]{0,40}\b(and|then) i('ll| will)?\b"),
+     'an offer: "tell me and I will..."'),
+    (re.compile(r"(?i)\bgive me [^.?!\n]{0,30}\band i('ll| will)\b"),
+     'an offer: "give me X and I will..."'),
+    (re.compile(r"(?i)\bi('ll| will) (file|raise|pull|build|chase|escalate|take)\b[^.?!\n]{0,60}\b(this|next) week\b"),
+     'a promise of extra scope'),
+    (re.compile(r"(?i)\b(happy to|can) (hop on|jump on|set up) a (call|quick call)\b"),
+     'a call offer'),
+    (re.compile(r"(?i)\b(still (open|unanswered)|open since|unanswered since|asked on \d{1,2} \w{3})\b"),
+     'pressure that re-cites an old open item'),
+    (re.compile(r"(?i)\bor let me close it\b|\bassign it or\b"),
+     'an ultimatum'),
+    (re.compile(r"(?i)\byou told \w+ in \w+\b|\bas (you|i) said (on|in) \d"),
+     'a history receipt'),
+]
+# The maintained list lives in `.agent/scripts/draft_lint.py`, shared with the chat-draft
+# Stop hook and the automated drafters. The copy above is the fallback for a partial checkout.
+try:
+    sys.path.insert(0, os.path.join(REPO_ROOT, '.agent', 'scripts'))
+    import draft_lint as _draft_lint
+    EXTRA_LINE = _draft_lint.EXTRA_LINE
+except Exception:
+    _draft_lint = None
+
+def voice_notes(text, command):
+    """Ways an outbound Slack draft does not read like the owner, per the measured model."""
+    if 'slack_client.py' not in command:
+        return []
+    notes = []
+    for rx, label in VOICE_STRUCTURE:
+        if rx.search(text):
+            notes.append(label)
+    if YA_ON_REQUEST.search(text):
+        notes.append('"ya" on a request - "ya" means "right?" and only confirms a fact. '
+                     'End a request with "?" instead ("can you check X?")')
+    bullets = len(re.findall(r'(?m)^\s{0,3}[-*•]\s+\S', text))
+    if bullets >= 3:
+        notes.append('%d bullets (he uses a list in 8%% of messages, and only for '
+                     'genuinely parallel items)' % bullets)
+    low = ' '.join(text.lower().split())
+    hits = [p for p in VOICE_PHRASES if p in low]
+    if hits:
+        notes.append('phrases he does not use: ' + ', '.join(h.strip().rstrip(',')
+                                                             for h in hits[:5]))
+    extra = [label for rx, label in EXTRA_LINE if rx.search(text)]
+    if extra:
+        notes.append('a line the owner keeps cutting (' + '; '.join(extra[:3]) + '). '
+                     'Delete it and read the message again')
+    if _draft_lint is not None:
+        try:
+            lower = _draft_lint.name_case(text)
+            if lower:
+                notes.append('names in lowercase (' + ', '.join(
+                    '%s -> %s' % p for p in lower[:4]) + '). He capitalises names')
+            notes += [n for _, n in _draft_lint.ai_voice(text)][:1]
+        except Exception:
+            pass
+    return notes
 
 def payload_words(text):
     """Words the reader has to read, with the payload excluded.
@@ -126,7 +288,6 @@ def payload_words(text):
             continue
         out.append(line)
     return len(' '.join(out).split())
-
 
 def find_rationale(text):
     low = ' '.join(text.lower().split())
@@ -150,16 +311,29 @@ INLINE_FLAGS = ('--text', '--body')
 FILE_FLAGS = ('--text-file', '--text_file', '--body-file', '--body_file')
 JSON_FLAGS = ('--items',)
 
+UNREADABLE = object()   # sentinel: a send file this hook could not read
 
 def read_send_file(path, label):
+    """The text of a --text-file/--body-file send.
+
+    Returns UNREADABLE rather than None when the path is not there. This hook is
+    PreToolUse, so it runs BEFORE the Bash command does. A command that writes the
+    draft and sends it in one call therefore reaches this function with the file
+    not yet created, and returning None here made main() exit 0 and wave the send
+    through: no em-dash block, no Fathom link block, no handle gate, nothing.
+
+    That is the default shape of a send in this repo (heredoc the draft, then post),
+    so the gate was open far more often than it was shut. Caught 4 Sep 2026 after a
+    message went out on the third attempt with content two earlier attempts had been
+    refused for.
+    """
     try:
         if os.path.getsize(path) > MAX_FILE_BYTES:
             return None, None
         with open(path, encoding='utf-8', errors='replace') as f:
             return f.read(), f'{label} {os.path.basename(path)}'
     except OSError:
-        return None, None
-
+        return UNREADABLE, f'{label} {os.path.basename(path)}'
 
 def comment_text(path):
     """Every `text` field in a gdoc_comment items file, joined.
@@ -183,7 +357,6 @@ def comment_text(path):
     if not joined:
         return None, None
     return joined, f'--items {os.path.basename(path)} ({len(texts)} comment(s))'
-
 
 def outbound_text(command):
     """The text this command would send. Returns (text, origin) or (None, None)."""
@@ -211,7 +384,6 @@ def outbound_text(command):
             if tok.startswith(flag + '='):
                 return comment_text(tok.split('=', 1)[1])
     return None, None
-
 
 def send_target(command):
     """(channel, word ceiling) for the first marker this command matches."""
@@ -242,52 +414,109 @@ def main():
         sys.exit(0)
 
     text, origin = outbound_text(command)
-    if not text or not text.strip():
-        sys.exit(0)
 
-    channel, ceiling = send_target(command)
-    dashes = [c for c in ('—', '–') if c in text]
-    words = find_words(text)
-    phrases = find_phrases(text)
-    rationale = find_rationale(text)
-    count = payload_words(text)
-    over = ceiling and count > ceiling
-
-    # verbatim-quote escape hatch, set on the command itself
-    if dashes and re.search(r'(?<![\w-])SLOP_GUARD_ALLOW_EMDASH=1(?![\w-])', command):
-        dashes = []
-
-    if dashes:
-        found = ' and '.join(f'"{c}"' for c in dashes)
-        reason = (
-            f'NO-AI-SLOP GATE - {found} in the text about to be sent ({origin}). '
-            'The repo override bans em-dash and en-dash outright: reframe the '
-            'sentence rather than swapping in a hyphen, then re-run the send. '
-            'Quoting someone verbatim is the one exception: prefix the command '
-            'with SLOP_GUARD_ALLOW_EMDASH=1.'
-        )
-        extra = []
-        if words:
-            extra.append('banned words: ' + ', '.join(words[:6]))
-        if phrases:
-            extra.append('slop phrases: ' + ', '.join(phrases[:4]))
-        if over:
-            extra.append(f'{count} words against a {ceiling}-word budget for {channel}')
-        if rationale:
-            extra.append('unrequested rationale: ' + ', '.join(rationale[:3]))
-        if extra:
-            reason += ' Also present, fix in the same pass: ' + '; '.join(extra) + '.'
+    # The send file does not exist yet, because this hook runs before the command
+    # that creates it. Refuse rather than pass: an unchecked send is the failure
+    # this whole hook exists to prevent, and it is silent.
+    if text is UNREADABLE:
         print(json.dumps({
             'hookSpecificOutput': {
                 'hookEventName': 'PreToolUse',
                 'permissionDecision': 'deny',
-                'permissionDecisionReason': reason,
+                'permissionDecisionReason': (
+                    'SEND FILE NOT READABLE YET (%s) - this hook runs BEFORE the '
+                    'command, so a draft written and sent in the same Bash call '
+                    'cannot be checked, and the send would go out with no em-dash '
+                    'gate, no Fathom link gate and no handle gate behind it. '
+                    'Write the draft in one Bash call, then send it in a separate '
+                    'call. If the path is simply wrong, fix the path.'
+                ) % (origin,),
             }
         }))
         sys.exit(0)
 
-    if words or phrases or over or rationale:
+    if not text or not text.strip():
+        sys.exit(0)
+
+    channel, ceiling = send_target(command)
+
+    fathom_reason = fathom_refusal(
+        text, origin, allowed=command_allows(ENV_ALLOW_FATHOM, command))
+    if fathom_reason:
+        print(json.dumps({
+            'hookSpecificOutput': {
+                'hookEventName': 'PreToolUse',
+                'permissionDecision': 'deny',
+                'permissionDecisionReason': fathom_reason,
+            }
+        }))
+        sys.exit(0)
+
+    ambiguous_names = []
+    # Slack only: a person named without a handle gets no ping. Runs before the dash
+    # gate so one refusal can carry both fixes rather than costing two round trips.
+    if 'slack_client.py' in command and not command_allows(ENV_ALLOW_PLAIN_NAMES, command):
+        resolvable, ambiguous = missing_handles(text)
+        ambiguous_names = ambiguous
+        reason = handle_refusal(origin, resolvable, ambiguous)
+        if reason:
+            print(json.dumps({
+                'hookSpecificOutput': {
+                    'hookEventName': 'PreToolUse',
+                    'permissionDecision': 'deny',
+                    'permissionDecisionReason': reason,
+                }
+            }))
+            sys.exit(0)
+
+    words = find_words(text)
+    phrases = find_phrases(text)
+    rationale = find_rationale(text)
+    voice = voice_notes(text, command)
+    count = payload_words(text)
+    over = ceiling and count > ceiling
+
+    extra = []
+    if words:
+        extra.append('banned words: ' + ', '.join(words[:6]))
+    if phrases:
+        extra.append('slop phrases: ' + ', '.join(phrases[:4]))
+    if over:
+        extra.append(f'{count} words against a {ceiling}-word budget for {channel}')
+    if rationale:
+        extra.append('unrequested rationale: ' + ', '.join(rationale[:3]))
+    if voice:
+        extra.append('not his voice: ' + '; '.join(voice[:3]))
+
+    # verbatim-quote escape hatch, set on the command itself
+    dash_reason = dash_refusal(
+        text, origin, allowed=command_allows(ENV_ALLOW_EMDASH, command), extra=extra)
+    if dash_reason:
+        print(json.dumps({
+            'hookSpecificOutput': {
+                'hookEventName': 'PreToolUse',
+                'permissionDecision': 'deny',
+                'permissionDecisionReason': dash_reason,
+            }
+        }))
+        sys.exit(0)
+
+    if ambiguous_names and not (words or phrases or over or rationale or voice):
+        print(json.dumps({
+            'hookSpecificOutput': {
+                'hookEventName': 'PreToolUse',
+                'additionalContext': ambiguous_warning(ambiguous_names),
+            }
+        }))
+        sys.exit(0)
+
+    if words or phrases or over or rationale or ambiguous_names or voice:
         bits = []
+        if ambiguous_names:
+            bits.append('names matching two live Slack accounts, so no handle was '
+                        'added: ' + '; '.join(
+                            '%s (%s)' % (p['name'], ', '.join('<@%s>' % i for i in p['ids']))
+                            for p in ambiguous_names[:4]))
         if words:
             bits.append('banned words: ' + ', '.join(words[:6]))
         if phrases:
@@ -299,9 +528,13 @@ def main():
             )
         if rationale:
             bits.append('unrequested rationale: ' + ', '.join(rationale[:3]))
+        if voice:
+            bits.append('shapes the owner never uses on Slack: ' + '; '.join(voice))
         advice = '.agent/skills/no-ai-slop/SKILL.md'
         if over or rationale:
             advice = '.agent/skills/no-ai-slop/answer_budget.md'
+        if voice and not (over or rationale):
+            advice = '.agent/skills/no-ai-slop/SKILL.md'
         print(json.dumps({
             'hookSpecificOutput': {
                 'hookEventName': 'PreToolUse',

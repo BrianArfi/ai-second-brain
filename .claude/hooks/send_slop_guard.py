@@ -78,15 +78,59 @@ MAX_FILE_BYTES = 200_000
 # check in-process, before their network call (Grok Bot lessons plan, B4). This hook
 # keeps the command-line parsing and the permissionDecision output.
 sys.path.insert(0, os.path.join(REPO_ROOT, '.agent', 'scripts'))
-from gates.outbound import (  # noqa: E402
-    FATHOM_CALL_RE, FATHOM_CACHE, fathom_share_hint, fathom_refusal, dash_refusal,
-    command_allows, ENV_ALLOW_EMDASH, ENV_ALLOW_FATHOM,
-)
+try:
+    from gates.outbound import (  # noqa: E402
+        FATHOM_CALL_RE, FATHOM_CACHE, fathom_share_hint, fathom_refusal, dash_refusal,
+        command_allows, ENV_ALLOW_EMDASH, ENV_ALLOW_FATHOM,
+    )
+except ImportError:
+    # Standalone install (the voice pack ships this hook alone, with no .agent/scripts).
+    # Keep the one check that needs nothing else, the em-dash block, and skip the
+    # Fathom link gate, which needs the share-link cache.
+    ENV_ALLOW_EMDASH = 'SLOP_GUARD_ALLOW_EMDASH'
+    ENV_ALLOW_FATHOM = 'SLOP_GUARD_ALLOW_FATHOM_CALLS'
+
+    def command_allows(name, command):
+        return bool(re.search(r'(?<![\w-])' + re.escape(name) + r'=1(?![\w-])', command))
+
+    def fathom_refusal(text, origin, allowed=False):
+        return None
+
+    def dash_refusal(text, origin, allowed=False, extra=None):
+        if allowed:
+            return None
+        found = [c for c in ('\u2014', '\u2013') if c in (text or '')]
+        if not found:
+            return None
+        reason = (
+            'NO-AI-SLOP GATE - %s in the text about to be sent (%s). '
+            'The repo override bans em-dash and en-dash outright: reframe the '
+            'sentence rather than swapping in a hyphen, then re-run the send. '
+            'Quoting someone verbatim is the one exception: prefix the command '
+            'with SLOP_GUARD_ALLOW_EMDASH=1.'
+        ) % (' and '.join('"%s"' % c for c in found), origin)
+        if extra:
+            reason += ' Also present, fix in the same pass: ' + '; '.join(extra) + '.'
+        return reason
+
 # The Slack handle gate lives in gates/handles.py too, so `slack_client.py post` runs the
 # very same check in-process. The hook keeps the parsing and the permissionDecision.
-from gates.handles import (  # noqa: E402
-    missing_handles, handle_refusal, ambiguous_warning, ENV_ALLOW_PLAIN_NAMES,
-)
+try:
+    from gates.handles import (  # noqa: E402
+        missing_handles, handle_refusal, ambiguous_warning, ENV_ALLOW_PLAIN_NAMES,
+    )
+except ImportError:
+    # Standalone install: the handle gate needs the Slack user index, so it is skipped.
+    ENV_ALLOW_PLAIN_NAMES = 'SLOP_GUARD_ALLOW_PLAIN_NAMES'
+
+    def missing_handles(text):
+        return [], []
+
+    def handle_refusal(origin, resolvable, ambiguous=None):
+        return None
+
+    def ambiguous_warning(ambiguous):
+        return ''
 
 # Banned outright (SKILL.md "Words to cut"). `harness` is deliberately omitted:
 # this repo calls the Claude setup "the harness" in almost every message, so
@@ -139,7 +183,7 @@ RATIONALE_LEADINS = [
 ]
 
 # Slack only. the owner's own 1,530 Slack messages carry no heading, no table, and bold in
-# 3% of them (.agent/skills/no-ai-slop/brian_voice.md). A draft that opens with a heading
+# 3% of them (measured in the private workspace). A draft that opens with a heading
 # reads as a memo pasted into a chat window, which is the single most visible tell that
 # he did not write it. Warning-level: a genuinely structured message is occasionally
 # right, and this hook must not become the thing that stops a correct send.
@@ -490,7 +534,7 @@ def main():
         if over or rationale:
             advice = '.agent/skills/no-ai-slop/answer_budget.md'
         if voice and not (over or rationale):
-            advice = '.agent/skills/no-ai-slop/brian_voice.md'
+            advice = '.agent/skills/no-ai-slop/SKILL.md'
         print(json.dumps({
             'hookSpecificOutput': {
                 'hookEventName': 'PreToolUse',
