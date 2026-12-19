@@ -11,16 +11,10 @@ into generic polished prose.
 
 ## The two failures this skill covers
 
-AI writing fails in two separate ways, and most style guides only fix the first.
-
-1. **Wrong words.** Banned vocabulary, puffery, robotic rhythm, formatting slop. The
-   wordlists and patterns below fix this.
-2. **Wrong amount.** Unrequested explanation, reasoning shown to a reader who did not ask
-   for it, process narration, a summary of what was just said. [`answer_budget.md`](answer_budget.md) in
-   this folder fixes this, and it runs FIRST.
-
-Order matters. Cut what does not belong, then fix the words that remain. A tidy paragraph
-that nobody asked for is still slop.
+1. **Wrong amount.** Unrequested explanation, reasoning nobody asked for, process
+   narration, a recap. [`answer_budget.md`](answer_budget.md) in this folder fixes it, FIRST.
+2. **Wrong words.** Banned vocabulary, puffery, robotic rhythm, formatting slop. The lists
+   below fix it. A tidy paragraph that nobody asked for is still slop.
 
 ## Two jobs
 
@@ -34,10 +28,9 @@ whether AI wrote it. AI detectors guess; named patterns are evidence the owner c
 
 ## Workspace overrides (these win over anything below)
 
-1. **The answer budget runs before any wording edit.** `answer_budget.md` in this folder
-   decides what stays in the draft at all. Apply it first, then edit the survivors. This
-   is an override rather than a principle, because a shorter draft changes which wording
-   problems still exist.
+1. **The answer budget runs before any wording edit.** `answer_budget.md` decides what
+   stays at all. Apply it first, then edit the survivors, because a shorter draft changes
+   which wording problems still exist.
 2. **The em-dash character is banned outright, no exceptions.**
    `.agent/skills/no-emdash/SKILL.md` is the rule for this workspace. The upstream skill
    allows one or two in a longer draft. It does not here. Reframe the sentence rather than
@@ -60,21 +53,16 @@ whether AI wrote it. AI detectors guess; named patterns are evidence the owner c
    defect rather than a style one, so it outranks every editing principle below and it
    applies in every language.
 7. **ASD-STE100 is on by default, everywhere.** `ste.md` in this folder is the house rule
-   set: 20-word instructions, 25-word sentences, one instruction per sentence, active
-   voice, present tense, articles kept, no `-ing` form as a verb, noun clusters of three
-   words maximum, one word per meaning, simplest exact word, no idiom or metaphor. It
-   covers every communication, including replies to the owner in chat. Read `ste.md` before
-   editing and check the draft against its checks. STE wins on structure. The voice rules
-   below still govern tone inside those limits. STE runs AFTER the answer budget: shorter
-   sentences do not help a paragraph that should not exist.
-8. **Keep the language the owner actually spoke. Never work from a translated version.**
-   Voice input sometimes arrives machine-translated, and a translated instruction is not
-   the instruction. A mistranslated word in a spec becomes a wrong requirement in a ticket.
-   Reply in the language the owner spoke, not the language the transcript arrived in. When
-   the input reads translated, garbled, or carries a word that makes no sense in context,
-   do not guess and do not proceed. Read the understanding back in the original language,
-   numbered, name the one thing still ambiguous, and wait. This gate sits BEFORE any spec,
-   document, ticket, or draft changes.
+   set (sentence length, one instruction per sentence, active voice, one word per
+   meaning). It covers every communication, including chat replies to the owner. Read
+   `ste.md` before editing and check the draft against its checks. STE wins on structure,
+   and the voice rules below govern tone inside those limits. STE runs AFTER the answer
+   budget.
+8. **Never work from a translated version.** Voice input sometimes arrives
+   machine-translated, and a translated instruction is not the instruction. Reply in the
+   language the owner spoke. When the input reads translated or garbled, do not guess.
+   Read the understanding back in the original language, numbered, name the one open
+   ambiguity, and wait. This gate sits BEFORE any spec, document, ticket, or draft changes.
 
 ## When this runs automatically
 
@@ -219,7 +207,6 @@ also covers a three-bullet list for what is one sentence of ask.
 
 ## Where this sits in the gate order
 
-Budget first, then edit, then review. `answer_budget.md` decides what exists,
-`no-ai-slop` fixes how it reads, and the `draft-reviewer` subagent verifies the result
-(language, required sections, tone, channel fit, em-dash, sourcing). Running the reviewer
-on an unedited draft wastes the pass, since the slop is still there.
+Budget first, then edit, then review. The `draft-reviewer` subagent checks the edited
+draft (language, required sections, tone, channel fit, em-dash, sourcing). Never run the
+reviewer on an unedited draft.
