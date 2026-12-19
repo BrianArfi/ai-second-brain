@@ -162,7 +162,7 @@ def calendar_status(card, date_str):
     Two signals Slack search structurally cannot see:
       - event status == 'cancelled', the organiser killed it.
       - an attendee whose responseStatus is 'declined'. On 28 Jul Teammate
-        Teammate declined the 18:15 ABC-123 scoping by email while the card
+        Alex declined the 18:15 ABC-123 scoping by email while the card
         still read 'unknown', and he was the person the session depended on.
 
     Returns (status, evidence) or (None, []) when the calendar says nothing,

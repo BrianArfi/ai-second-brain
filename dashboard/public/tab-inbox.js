@@ -32,7 +32,7 @@ window.Tabs = window.Tabs || {};
   const resolveMentions = t => (t || '').replace(/<@([A-Z0-9]+)>/g,
     (_m, id) => '@' + (names[id] || id));
   /* @Name -> <@UID> before sending so mentions still ping (longest name first
-     so "@Teammate Dev Singh" wins over a hypothetical "@Teammate") */
+     so "@Teammate Alex Doe" wins over a hypothetical "@Teammate") */
   function unresolveMentions(t) {
     let out = t || '';
     Object.entries(names)

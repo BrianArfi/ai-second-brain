@@ -107,7 +107,7 @@ def get_meeting(token, meeting_id, action="get"):
 
 # --------------------------------------------------------------- share links --
 # A fathom.video/calls/<id> URL is the INTERNAL one. It needs a Fathom account and
-# a manual approval from the recording owner, which is how Teammate Meer sat blocked
+# a manual approval from the recording owner, which is how Alex Doe sat blocked
 # on the OTO fulfillment demo for a day on 1 Sep 2026 while the owner was asked for
 # access in a Slack thread. Every meeting the API returns already carries a
 # share_url, a public link that opens with no account and no approval. So the fix

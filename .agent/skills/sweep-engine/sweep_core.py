@@ -590,7 +590,7 @@ def _line(v, compact=False):
     return f"- [{'/'.join(s['sources'])}]{lab} {who} ({s['age']}, {why}): {head}{reason}{link}{carried}"
 
 def person_key(name):
-    """One key per person across tools: 'Teammate' and 'Teammate' match."""
+    """One key per person across tools: 'Alex Al Doe' and 'Alex Doe' match."""
     n = re.sub(r'\(.*?\)|\bvia\b.*$', ' ', (name or '').lower())
     words = [w for w in re.findall(r'[a-z]+', n) if w not in ('al', 'el', 'bin', 'binti', 'ext')]
     return f'{words[0]} {words[-1]}' if len(words) > 1 else (words[0] if words else '?')

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Names in an outbound Slack message, turned into handles that actually ping.
 
-`slack_text.py` does the inbound half: `<@<SLACK_ID>>` becomes `@Teammate Dev Singh` so a
+`slack_text.py` does the inbound half: `<@<SLACK_ID>>` becomes `@Alex Jay Doe` so a
 reply draft reads like words. This file does the outbound half, which was missing.
 
 A draft written here says "Teammate, quick one on the Apple Store date". Slack posts that
@@ -186,7 +186,7 @@ def build_index():
         put(clean.split()[0], uid)
         parts = clean.split()
         if len(parts) > 2:
-            put(' '.join(parts[:2]), uid)   # "Teammate Dev" for "Teammate Dev Singh"
+            put(' '.join(parts[:2]), uid)   # "Alex Jay" for "Alex Jay Doe"
 
     # People pages are curated, so they overwrite whatever the cache guessed.
     for name, uid in _people_pages().items():
@@ -218,7 +218,7 @@ def find_names(text, index=None):
     hits = []
     taken = []
 
-    # Longest first, so "Teammate Dev Singh" wins over "Teammate".
+    # Longest first, so "Alex Jay Doe" wins over "Alex".
     for key in sorted(index, key=len, reverse=True):
         pattern = r'(?<![\w@])' + r'\s+'.join(re.escape(w) for w in key.split()) + r'(?![\w])'
         for m in re.finditer(pattern, scan, re.IGNORECASE):
@@ -236,7 +236,7 @@ def find_names(text, index=None):
 def unmentioned(text, index=None):
     """One entry per person named without a handle, not one per occurrence.
 
-    A draft that says "Amr" nine times is one missing handle to fix, so the caller and the
+    A draft that says "Alex" nine times is one missing handle to fix, so the caller and the
     send guard both read the deduplicated list.
     """
     seen = {}
@@ -285,9 +285,9 @@ def expand_mentions(text, plain=False):
     or talked about, which is the one thing he needs to approve a send.
 
     Two forms, for two readers:
-      default  `<@<SLACK_ID>|Teammate Dev Singh>` - what goes IN the draft file.
+      default  `<@<SLACK_ID>|Alex Jay Doe>` - what goes IN the draft file.
                Slack renders it as a real mention, so readability costs no ping.
-      plain    `@Teammate Dev Singh` - for a quoted original, where the id belongs
+      plain    `@Alex Jay Doe` - for a quoted original, where the id belongs
                to the message being shown rather than to anything being sent.
 
     An id with no name in the index is left as it is. A wrong name is worse than

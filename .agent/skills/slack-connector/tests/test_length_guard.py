@@ -1,6 +1,6 @@
 """Guard against the 2026-08-19 silent split reaching Slack again.
 
-A 5000-character reply to Teammate went out as two messages: Slack chose
+A 5000-character reply to Alex Doe went out as two messages: Slack chose
 the break itself and put it mid-way through a bullet list, while this script
 printed one success line and one permalink. Nothing in the output said two
 messages existed. The fix blocks over-limit sends unless --allow-split is
@@ -44,12 +44,12 @@ check("under limit stays quiet", err.strip(), "")
 ok, _ = run("x" * sc.SLACK_TEXT_LIMIT)
 check("exactly at limit sends", ok, True)
 
-# One character over is blocked. This is the real Najem case, scaled down.
+# One character over is blocked. This is the real Alex case, scaled down.
 ok, err = run("x" * (sc.SLACK_TEXT_LIMIT + 1))
 check("one over is blocked", ok, False)
 check("blocked message names the count", str(sc.SLACK_TEXT_LIMIT + 1) in err, True)
 
-# The Najem draft was 5000 characters of prose with paragraph breaks. The guard
+# The Alex draft was 5000 characters of prose with paragraph breaks. The guard
 # should block it AND point at the last paragraph boundary that fits, so the
 # split becomes a deliberate choice rather than Slack's.
 para = ("A paragraph of roughly sixty characters for the boundary test.\n\n" * 90)

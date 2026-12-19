@@ -36,13 +36,13 @@ These are the canonical files. When in doubt, these are what get updated:
 First, determine **Client**, **Project**, and **Intent**.
 
 **Client Detection Patterns:**
-- "Work", "B2C", "Seller", "PIM", "OMS", "Ecom", "Example Program", "Gaith", "ExampleVendor", "Teammate", "Teammate" -> Client: `Work`
+- "Work", "B2C", "Seller", "PIM", "OMS", "Ecom", "Example Program", "Alex", "ExampleVendor", "Teammate", "Teammate" -> Client: `Work`
 - "Secondary", "ExampleProduct", "ExampleProduct", "ExampleProject", "Agentic AI", "ExampleProduct", "ExampleProduct" -> Client: `Secondary`
 - "You", "LinkedIn", "AI Circle", "content", "podcast" -> Context: `Personal/Content`
 
 **Intent Detection Patterns:**
 - Mentions of deadlines, "by when", "kapan" -> **Follow-up item detected**
-- Mentions of names + actions ("Gaith should...", "ask ExampleVendor to...") -> **External dependency detected**
+- Mentions of names + actions ("Alex should...", "ask ExampleVendor to...") -> **External dependency detected**
 - Status words ("done", "completed", "shipped", "merged") -> **Task completion detected**
 - Blockers ("waiting on", "blocked by", "depends on") -> **Dependency risk detected**
 - **YourManager/Boss/Management mentions** -> **P0 Management Mandate detected**
@@ -80,7 +80,7 @@ For *every* significant interaction, run through **all six checks** below. Skip 
 - **What to look for**:
     1. **Management Mandates**: YourManager says "Do X" -> P0 External/Self item.
     2. **Design Reporting**: Mark, Teammate, or Teammate update -> Direct reporting check.
-    3. **Explicit asks**: "Gaith, please do X by Friday" -> External follow-up.
+    3. **Explicit asks**: "Alex, please do X by Friday" -> External follow-up.
     4. **Commitments made by others**: "I'll send it tomorrow" -> External follow-up.
     5. **Dependencies the owner is waiting on**: "Once ExampleVendor finishes the webhook..." -> External follow-up.
     6. **Workload imbalance**: Mention of Teammate being busy vs Teammate being idle -> Flag for re-balancing.
@@ -121,7 +121,7 @@ For *every* significant interaction, run through **all six checks** below. Skip 
     3. 🔵 **[P0]** Strategic task
     
     ### 📡 Waiting On Others
-    - **Gaith**: Roadmap reframe (due May 1) - Status: PENDING
+    - **Alex**: Roadmap reframe (due May 1) - Status: PENDING
     - **ExampleVendor**: Webhook docs (due May 2) - Status: PENDING
     ```
 
@@ -139,9 +139,9 @@ For *every* significant interaction, run through **all six checks** below. Skip 
 
 ## Common Scenarios
 
-### Scenario 1: Meeting with Gaith (Fathom transcript processed)
+### Scenario 1: Meeting with Alex (Fathom transcript processed)
 1. **Extract Self-Tasks**: "the owner to share the tracker" -> `todo.md` + `commitment_ledger.py add`
-2. **Extract External Tasks**: "Gaith to reframe roadmap items" -> `waiting_watchdog.py add --owner "Gaith Teammate" --what "..." --sla-hours 72`
+2. **Extract External Tasks**: "Alex to reframe roadmap items" -> `waiting_watchdog.py add --owner "Alex Doe" --what "..." --sla-hours 72`
 3. **Dashboard**: Update Work project status, add to Daily Change Summary
 4. **File**: Save meeting summary to `Clients/Work/meeting-notes/`
 
@@ -157,7 +157,7 @@ For *every* significant interaction, run through **all six checks** below. Skip 
 
 ### Scenario 4: Daily update reveals overdue external items
 1. **Surface prominently** in Advisor's Note: "🔴 2 items are OVERDUE" (straight from `waiting_watchdog.py report`)
-2. **Suggest action**: "Consider Slack messaging Gaith about the roadmap reframe (breached 2d)"
+2. **Suggest action**: "Consider Slack messaging Alex about the roadmap reframe (breached 2d)"
 3. **No status secondary needed** - the report already shows the breach; escalate or close via the CLI once handled
 
 ---

@@ -163,7 +163,7 @@ def score_record(text, idx, terms, initiative_id, alias, by_record, by_jira, rid
         hits.append((0.80, alias["map"][initiative_id], f"alias:{initiative_id}"))
 
     # Curated phrase table: the project strings and client names people actually
-    # write ("ExampleCo", "ExampleApp", "Aseel") rather than the node's own label.
+    # write ("ExampleCo", "ExampleApp", "Alex") rather than the node's own label.
     # These outrank generic label matches, because a record tagged project
     # "ExampleApp" that happens to mention storefront belongs to that app, and
     # letting the incidental mention tie the curated tag sends it to triage for

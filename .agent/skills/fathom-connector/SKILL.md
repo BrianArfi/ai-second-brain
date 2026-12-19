@@ -48,7 +48,7 @@ The MCP server uses the same key, configured via the `Authorization: Bearer` hea
 
 `https://fathom.video/calls/<id>` is the **internal** link. It needs a Fathom account and a manual approval from the recording owner. Send it to somebody and you have not shared the recording, you have created an access request pointed at the owner.
 
-That is exactly what happened on 31 August 2026. A `/calls/` link went into a Slack thread with ExampleVendor, and the next morning Teammate Meer was asking for access instead of watching the demo.
+That is exactly what happened on 31 August 2026. A `/calls/` link went into a Slack thread with ExampleVendor, and the next morning Alex Doe was asking for access instead of watching the demo.
 
 Every recording already carries a public `share_url` that opens with no account:
 

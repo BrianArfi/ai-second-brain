@@ -54,7 +54,7 @@ python3 .agent/skills/commitment-ledger/scripts/commitment_ledger.py extract
 
 # manual capture (e.g. a commitment made verbally, or spotted during /mom)
 python3 .agent/skills/commitment-ledger/scripts/commitment_ledger.py add \
-  --text "Send updated OTO PRD to Teammate" --to "Teammate Sanka" --due 2026-07-14 \
+  --text "Send updated OTO PRD to Teammate" --to "Alex Doe" --due 2026-07-14 \
   --project "OTO Logistics" --source "https://fathom.video/calls/..."
 
 # close/drop manually

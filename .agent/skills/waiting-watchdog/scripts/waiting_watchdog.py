@@ -198,7 +198,7 @@ def parse_permalink(permalink):
 def owner_slack_ids(owner_hint):
     """Slack U-ids for the owner name(s) on a record, from the person index.
 
-    `owner_hint` may name several people ("YourManager Teammate Labna"). Returns an
+    `owner_hint` may name several people ("YourManager Alex Doe"). Returns an
     empty set when nobody resolves."""
     state_dir = os.path.dirname(STATE_PATH)
     users = {}

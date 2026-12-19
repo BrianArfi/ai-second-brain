@@ -39,7 +39,7 @@ Usage:
   speaker_map.py resolve <transcript.md> [--attendee NAME ...] [--json]
   speaker_map.py resolve --all [--json]
   speaker_map.py apply <transcript.md> [--dry-run]
-  speaker_map.py confirm <transcript.md> --speaker "Speaker 2" --name "Teammate Teammate"
+  speaker_map.py confirm <transcript.md> --speaker "Speaker 2" --name "Teammate Alex Doe"
   speaker_map.py pending [--json]
 """
 

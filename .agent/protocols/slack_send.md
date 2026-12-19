@@ -15,13 +15,13 @@ Slack message workflow (approval-gated):
    python3 .agent/scripts/slack_mentions.py apply --file <draft> --in-place   # mention each person once
    ```
 
-   **Then give every handle its name, and save the draft as `.md`.** The draft file goes to `journal/drafts/<name>_<YYYY-MM-DD>.md`, and every mention in it reads `<@<SLACK_ID>|Teammate Dev Singh>`, never the bare `<@<SLACK_ID>>`. the owner reads the draft on the page, away from Slack, where nothing renders an id for him, so a bare id hides who the message addresses and he cannot approve it. Slack renders the piped form as a real mention, so the ping is unchanged. `.txt` does not soft-wrap in the viewer; `.md` does, and `--text-file` reads either as raw text.
+   **Then give every handle its name, and save the draft as `.md`.** The draft file goes to `journal/drafts/<name>_<YYYY-MM-DD>.md`, and every mention in it reads `<@<SLACK_ID>|Teammate Alex Doe>`, never the bare `<@<SLACK_ID>>`. the owner reads the draft on the page, away from Slack, where nothing renders an id for him, so a bare id hides who the message addresses and he cannot approve it. Slack renders the piped form as a real mention, so the ping is unchanged. `.txt` does not soft-wrap in the viewer; `.md` does, and `--text-file` reads either as raw text.
 
    ```bash
    python3 .agent/scripts/slack_mentions.py expand --file <draft> --in-place   # <@ID> -> <@ID|Name>
    ```
 
-   `check` fails on a bare id and prints that command. Quoting somebody else's message back to the owner takes `expand --plain`, which writes `@Teammate Dev Singh`, because those ids belong to the message being shown rather than to anything being sent. Rule: harness memory `feedback-drafts-readable-md-named-handles`.
+   `check` fails on a bare id and prints that command. Quoting somebody else's message back to the owner takes `expand --plain`, which writes `@Teammate Alex Doe`, because those ids belong to the message being shown rather than to anything being sent. Rule: harness memory `feedback-drafts-readable-md-named-handles`.
 
    `apply` mentions the FIRST occurrence of each person and leaves the rest as plain text, which is how a person writes. A name that matches two live accounts is left alone and reported, so pick the right id by hand and record it on that person's page in `Clients/Work/People/`. `send_slop_guard.py` and `slack_client.py` itself (`gates/handles.py`) refuse the send when a resolvable name still carries no handle; override with `SLOP_GUARD_ALLOW_PLAIN_NAMES=1` when the person is talked about rather than addressed. The chase queue and the dashboard click-send only warn.
 4. Edit the draft against [`no-ai-slop/SKILL.md`](../skills/no-ai-slop/SKILL.md) and self-check it against that skill's `eval.md`. Then run the four-question voice test at the end of [`brian_voice.md`](../skills/no-ai-slop/brian_voice.md): under 200 characters, could it have been two messages, does the ask carry a softener, does it read as a status report. A no on any one means rewrite. Do all of this in the main loop, before the reviewer runs.

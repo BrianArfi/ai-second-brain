@@ -27,7 +27,7 @@ nyata, persis seperti 21 catatan yang terdampar pada Agustus.
   prep, dua draft Slack, dan script migration backlog. Nol di WSL, nol di origin.
 - Dipindai kredensial lebih dulu, nol temuan, lalu di-commit dan di-push dari
   automation host: `fa3b98338`.
-- `WAIT-0761` (Teammate, Work ID pipeline stages) hanya hidup di commit
+- `WAIT-0761` (Alex Doe, Work ID pipeline stages) hanya hidup di commit
   lokal clone Windows. Didaftarkan ulang lewat CLI, bukan cherry-pick, jadi
   propagasi ledger ikut jalan: `4449fb8a6`.
 - Clone Windows dikembalikan ke `origin/main` setelah dipastikan dua commit

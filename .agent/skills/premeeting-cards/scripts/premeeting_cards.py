@@ -212,8 +212,8 @@ SELF_EMAILS = {'you@yourcompany.com', 'you@example.com'}
 
 def pretty_name_from_email(email):
     """Fallback display name for an attendee not in people.json:
-    'Teammate.Teammate@...' -> 'Teammate Teammate', 'ext.raouf.Teammate@...'
-    -> 'Teammate'."""
+    'alex.doe@...' -> 'Alex Doe', 'ext.sam.roe@...'
+    -> 'Sam Roe'."""
     local = re.sub(r'^ext\.', '', (email or '').split('@')[0])
     parts = [p for p in re.split(r'[._-]+', local) if p]
     return ' '.join(p.capitalize() for p in parts) or email

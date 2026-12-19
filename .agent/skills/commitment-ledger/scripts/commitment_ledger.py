@@ -198,8 +198,8 @@ def line_owner_is_brian(raw_line):
 
     The old test was `\\bBrian\\b` anywhere on the line, which captured other
     people's action items whenever the task text happened to mention the owner. On
-    28 Jul that put Teammate Sanka's Buy Box scoping task ('sequenced against
-    the owner's prioritisation - Teammate Sanka') into the owner's outbound ledger."""
+    28 Jul that put Alex Doe's Buy Box scoping task ('sequenced against
+    the owner's prioritisation - Alex Doe') into the owner's outbound ledger."""
     cells = mom_owner_cells(raw_line)
     if cells:
         brian_cells = [c for c in cells if _cell_names_brian(c)]

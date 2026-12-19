@@ -32,7 +32,7 @@ slack-push (seconds) + mention sweep (30m)
 
 ## A conversation, not a message
 
-The dedupe key is the conversation, so three DMs in a row from Fuad are one
+The dedupe key is the conversation, so three DMs in a row from Alex are one
 chat to answer, not three chats in the sidebar. The key is:
 
 | Shape | Key |

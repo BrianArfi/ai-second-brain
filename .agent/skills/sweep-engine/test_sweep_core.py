@@ -109,7 +109,7 @@ class Rules(unittest.TestCase):
         self.assertIn('community@', v['g1'][1])
 
     def test_a_person_at_a_marketing_address_writing_directly_is_kept(self):
-        v = verdict([{**msg('g1', 'Sara', 'can we meet thursday about the campaign?', 2, why='dm'),
+        v = verdict([{**msg('g1', 'Alex', 'can we meet thursday about the campaign?', 2, why='dm'),
                       'actor_id': 'marketing@client.com'}])
         self.assertEqual(v['g1'][0], 'candidate')
 
@@ -198,8 +198,8 @@ class State(unittest.TestCase):
         self.assertIn('More (5)', rep)
 
     def test_several_items_from_one_person_share_a_line(self):
-        self.run_sweep([msg('t1', 'Teammate', 'can you review A?', 2), msg('t2', 'Teammate', 'and B?', 1)])
-        self.assertIn('- **Teammate** (2):', self.report())
+        self.run_sweep([msg('t1', 'Alex', 'can you review A?', 2), msg('t2', 'Alex', 'and B?', 1)])
+        self.assertIn('- **Alex** (2):', self.report())
 
     def test_model_noise_on_a_dm_is_kept_as_fyi(self):
         self.run_sweep([msg('d1', 'A', 'status: done with the migration', 2, why='dm')])

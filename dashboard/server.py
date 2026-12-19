@@ -630,7 +630,7 @@ def _ai_task_spec(kind, ref, instruction=None):
             f"HARD OUTPUT RULES (the file renders in the owner's dashboard drawer): "
             f"(a) NAMES — never leave a raw Slack UID like <@U…> anywhere; resolve every "
             f"UID via journal/state/slack_user_names.json + journal/state/people.json and "
-            f"write the person's real name (e.g. 'Teammate Tahir'); if unresolvable use the "
+            f"write the person's real name (e.g. 'Teammate Alex Doe'); if unresolvable use the "
             f"role/channel instead. "
             f"(b) LINKS — every referenced artifact must be a clickable markdown link: "
             f"repo files as [name](relative/path/from/repo/root.md), Jira as "

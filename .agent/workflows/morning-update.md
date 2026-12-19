@@ -24,7 +24,7 @@ The runner puts a `⏭️ Carry-over` section at the top of [daily_update_mornin
 - **Tomorrow's meetings.** Prep for a meeting tomorrow starts today. The calendar pull below only reaches midday tomorrow.
 - **Lines in the previous briefing that name today or tomorrow.** A deadline written in last week's briefing is still a deadline today.
 
-On 5 Oct 2026 the morning update missed Palak's marketplace mapping (`WAIT-0930`), due that day for Teammate's review the next day, through all three gaps at once. the owner had to ask why it was forgotten.
+On 5 Oct 2026 the morning update missed Alex's marketplace mapping (`WAIT-0930`), due that day for Teammate's review the next day, through all three gaps at once. the owner had to ask why it was forgotten.
 
 ## Status Claims Need A Probe (mandatory, added 30 Nov 2026)
 

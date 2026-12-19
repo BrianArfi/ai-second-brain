@@ -53,7 +53,7 @@ it is about to be. The notice is deliberately not another chase:
 
 ```bash
 python3 .agent/scripts/deprio_discard.py notices --hunt <hunt.json>
-python3 .agent/scripts/deprio_discard.py mark-notice-sent --owner "Teammate Meer"
+python3 .agent/scripts/deprio_discard.py mark-notice-sent --owner "Teammate Alex Doe"
 ```
 
 `mark-notice-sent` starts the grace clock and stamps `last_nudge_at`, so the

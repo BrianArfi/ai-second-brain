@@ -147,7 +147,7 @@ def _beneficiaries(body, asker):
     means X needs it. "X is requesting access to a document for the following
     people: a@, b@" means X already has it and a@ and b@ do not. Reading the
     first email in the body gets the second shape wrong every time, which is how
-    Teammate's 22 Sep ask stayed invisible: Teammate asked on his
+    Alex Doe's 22 Sep ask stayed invisible: Sam Roe asked on his
     behalf, she was granted, and the record closed with him still locked out.
 
     Returns a list of (email, asked_by_or_None).

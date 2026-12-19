@@ -139,10 +139,10 @@ def mentions_only(text, names=None):
 if __name__ == '__main__':
     import sys
     if len(sys.argv) > 1 and sys.argv[1] == '--selftest':
-        N = {'<SLACK_ID>': 'the owner (You)', '<SLACK_ID>': 'Muhammad Bilal'}
+        N = {'<SLACK_ID>': 'the owner (You)', '<SLACK_ID>': 'Alex Doe'}
         cases = [
             ('<@<SLACK_ID>> done, can u validate ? cc <@<SLACK_ID>>',
-             '@Muhammad Bilal done, can u validate ? cc @yourhandle (You)'),
+             '@Alex Doe done, can u validate ? cc @yourhandle (You)'),
             ('ping <@UNOBODY>', 'ping @UNOBODY'),
             ('URL: <https://x.example.com/|x.example.com> and <mailto:a@b.com>',
              'URL: x.example.com and a@b.com'),

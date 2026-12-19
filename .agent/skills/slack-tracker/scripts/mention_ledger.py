@@ -351,7 +351,7 @@ def sweep_thread_replies(token, state, brian_id):
     inside a thread the owner is in, written by someone who did not type his handle,
     was invisible to both other passes: not a mention, not a DM, not in history.
 
-    Rohit Salaria answered a question of the owner's on 2 Sep 2026 this way and no
+    Alex Doe answered a question of the owner's on 2 Sep 2026 this way and no
     sweep saw it for two days. This pass is what sees it.
 
     Scope is deliberately narrow: only threads the owner has actually posted in, and

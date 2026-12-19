@@ -39,7 +39,7 @@ Rules:
 Output: write `labels.json` next to the input, a JSON object keyed by `key`:
 
 ```json
-{"slack:<channel>:<thread>": {"label": "needs_reply", "reason": "Noha asks for an update on the ExampleClient integration"}}
+{"slack:<channel>:<thread>": {"label": "needs_reply", "reason": "Alex asks for an update on the ExampleVendor B integration"}}
 ```
 
 `reason` is one line, 15 words or fewer, and names who wants what: "<person> <verb>
