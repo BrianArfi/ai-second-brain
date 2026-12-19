@@ -1,11 +1,13 @@
 ---
 name: Secondary Drive Connector
-description: Upload, search, and read documents in the Google Drive of the secondary client (whatever company is currently in use besides Work/personal). Generic, company-agnostic. MCP-first; Python script is the fallback.
+description: Upload, search, and read documents in the Google Drive of the secondary client (whatever company is currently in use besides the work and personal accounts). Generic, company-agnostic. MCP-first; Python script is the fallback.
 ---
+
+If LOCAL.md exists in this folder, read it first: it holds this workspace's own names, paths and ids.
 
 # Secondary Drive Connector
 
-Generic Drive connector for the **secondary client** (the non-Work, non-personal company currently in use). Drop that company's `credentials.json` + `token.json` into this skill dir and it serves them via `--account secondary` / `--profile secondary`.
+Generic Drive connector for the **secondary client** (the non-work, non-personal company currently in use). Drop that company's `credentials.json` + `token.json` into this skill dir and it serves them via `--account secondary` / `--profile secondary`.
 
 > **Primary method: MCP tools.** Python script (`gdrive_manager.py`) is legacy - only use if MCP is unavailable.
 
@@ -63,3 +65,5 @@ timeout 180s python3 ".agent/skills/secondary-drive-connector/gdrive_manager.py"
 Token file: `.agent/skills/secondary-drive-connector/token.json`
 Calendar token (for `gcal_manager.py --profile secondary`): `.agent/skills/secondary-drive-connector/token_calendar_secondary.json`
 If expired: needs manual re-auth via OAuth flow.
+
+Converted docs get an `**Author:**` header line. The name comes from `$GDRIVE_AUTHOR`, else `GDRIVE_AUTHOR` in `local.json` next to this file, else `Your Name`.

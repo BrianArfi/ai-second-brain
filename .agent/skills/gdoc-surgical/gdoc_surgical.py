@@ -48,13 +48,36 @@ sys.path.insert(0, os.path.join(REPO_ROOT, '.agent', 'scripts'))
 from file_utils import assert_drive_result  # Drive Operation Verification (CLAUDE.md)
 
 # Account name -> connector dir holding token.json (same map as gdocs-create)
-ACCOUNTS = {
-    'work':    os.path.join(REPO_ROOT, '.agent/skills/work-drive-connector'),
-    'personal': os.path.join(REPO_ROOT, '.agent/skills/personal-drive-connector'),
-    'secondary': os.path.join(REPO_ROOT, '.agent/skills/secondary-drive-connector'),
-}
+SKILLS_DIR = os.path.join(REPO_ROOT, '.agent/skills')
+_SUFFIX = '-drive-connector'
+
+
+def _canon(account):
+    """Real account name. 'work' means work-drive-connector; if the workspace has no such
+    folder, it means the one other *-drive-connector that is not personal or secondary."""
+    if account == 'work' and not os.path.isdir(os.path.join(SKILLS_DIR, 'work' + _SUFFIX)):
+        others = sorted(d[:-len(_SUFFIX)] for d in os.listdir(SKILLS_DIR)
+                        if d.endswith(_SUFFIX) and d[:-len(_SUFFIX)] not in ('work', 'personal', 'google', 'secondary'))
+        if len(others) == 1:
+            return others[0]
+    return account
+
+
+def _connector_dir(account):
+    """Folder holding token.json. personal = personal-drive-connector (older name: google-drive-connector)."""
+    account = _canon(account)
+    names = ('personal' + _SUFFIX, 'google' + _SUFFIX) if account == 'personal' else (account + _SUFFIX,)
+    for n in names:
+        if os.path.isdir(os.path.join(SKILLS_DIR, n)):
+            return os.path.join(SKILLS_DIR, n)
+    return os.path.join(SKILLS_DIR, names[0])
+
+
+DEFAULT_ACCOUNT = _canon('work')
+ACCOUNTS = {a: _connector_dir(a) for a in sorted({'work', 'personal', 'secondary', DEFAULT_ACCOUNT})}
 
 SCOPES = ['https://www.googleapis.com/auth/drive']
+
 
 def timeout_handler(signum, frame):
     print("[ERROR] Timed out after 180 seconds", file=sys.stderr)
@@ -63,6 +86,7 @@ def timeout_handler(signum, frame):
 if os.name != 'nt':
     signal.signal(signal.SIGALRM, timeout_handler)
     signal.alarm(180)
+
 
 def authenticate(account: str):
     from google.auth.transport.requests import Request
@@ -86,12 +110,15 @@ def authenticate(account: str):
             sys.exit(1)
     return creds
 
+
 def docs_service(account: str):
     from googleapiclient.discovery import build
     return build('docs', 'v1', credentials=authenticate(account))
 
+
 def get_doc(docs, doc_id):
     return docs.documents().get(documentId=doc_id).execute()
+
 
 def batch(docs, doc_id, requests):
     if not requests:
@@ -99,6 +126,7 @@ def batch(docs, doc_id, requests):
         return None
     return docs.documents().batchUpdate(
         documentId=doc_id, body={'requests': requests}).execute()
+
 
 # ── Structure walking ─────────────────────────────────────────────────────────
 
@@ -109,6 +137,7 @@ def _para_text(element):
         out.append(run.get('textRun', {}).get('content', ''))
     return ''.join(out)
 
+
 def walk_body(doc):
     """Yield (kind, element) for top-level body elements. kind: paragraph|table|other."""
     for el in doc.get('body', {}).get('content', []):
@@ -118,6 +147,7 @@ def walk_body(doc):
             yield 'table', el
         else:
             yield 'other', el
+
 
 # ── Commands ──────────────────────────────────────────────────────────────────
 
@@ -138,6 +168,7 @@ def cmd_read(docs, args):
             print(f"[{el['startIndex']}-{el['endIndex']}] <TABLE #{t_idx}: "
                   f"{tbl.get('rows')}x{tbl.get('columns')}>")
             t_idx += 1
+
 
 def cmd_replace(docs, args):
     # Safety: show occurrence count before writing
@@ -160,6 +191,7 @@ def cmd_replace(docs, args):
     if changed == 0:
         print("[WARN] Nothing replaced - check exact wording/case with `read` first.")
         sys.exit(2)
+
 
 def cmd_linkify(docs, args):
     """Hyperlink every occurrence of --find to --url, leaving the visible text
@@ -200,6 +232,7 @@ def cmd_linkify(docs, args):
     print(f"[OK] Linked {len(requests)} occurrence(s) of {args.find!r} -> {args.url}")
     print(f"Doc: https://docs.google.com/document/d/{args.id}/edit")
 
+
 def cmd_append(docs, args):
     doc = get_doc(docs, args.id)
     end_index = doc['body']['content'][-1]['endIndex'] - 1  # before final newline
@@ -229,6 +262,7 @@ def cmd_append(docs, args):
     assert_drive_result(result, 'gdoc_surgical append')
     print(f"[OK] Appended {len(text.splitlines())} line(s). Doc: https://docs.google.com/document/d/{args.id}/edit")
 
+
 def cmd_list_tables(docs, args):
     doc = get_doc(docs, args.id)
     t_idx = 0
@@ -250,6 +284,7 @@ def cmd_list_tables(docs, args):
     if t_idx == 0:
         print("[INFO] No tables in this doc.")
 
+
 def _guard_version(args, tbl_el, new_cells):
     """Refuse a revision row whose version is not above every version already there.
 
@@ -266,6 +301,7 @@ def _guard_version(args, tbl_el, new_cells):
     except ValueError as e:
         print(f"[BLOCKED] {e}")
         sys.exit(1)
+
 
 def cmd_insert_row(docs, args):
     doc = get_doc(docs, args.id)
@@ -315,10 +351,12 @@ def cmd_insert_row(docs, args):
     print(f"[OK] Row inserted into table #{args.table} at row {row_idx + 1} "
           f"with {len(cells)} cell(s). Doc: https://docs.google.com/document/d/{args.id}/edit")
 
+
 def _cell_text(cell):
     return ''.join(
         _para_text(c) for c in cell.get('content', []) if 'paragraph' in c
     ).strip()
+
 
 def cmd_set_cell(docs, args):
     """Replace the text of ONE table cell.
@@ -366,6 +404,7 @@ def cmd_set_cell(docs, args):
     print(f"[OK] Table #{args.table} cell ({args.row},{args.col}): {current[:60]!r} -> {value[:60]!r}. "
           f"Doc: https://docs.google.com/document/d/{args.id}/edit")
 
+
 def cmd_insert_table(docs, args):
     """Append a table at the end of the doc and fill it.
 
@@ -400,6 +439,7 @@ def cmd_insert_table(docs, args):
     batch(docs, args.id, requests)
     print(f"[OK] Table {n_rows}x{n_cols} appended as table #{len(tables) - 1}. "
           f"Doc: https://docs.google.com/document/d/{args.id}/edit")
+
 
 def cmd_delete_row(docs, args):
     doc = get_doc(docs, args.id)
@@ -445,6 +485,7 @@ def cmd_delete_row(docs, args):
           f"({n_rows} -> {n_rows - 1} rows). "
           f"Doc: https://docs.google.com/document/d/{args.id}/edit")
 
+
 # ── Main ──────────────────────────────────────────────────────────────────────
 
 def main():
@@ -452,7 +493,7 @@ def main():
     p.add_argument('command', choices=['read', 'replace', 'linkify', 'append', 'insert-row', 'delete-row',
                                        'set-cell', 'insert-table', 'list-tables'])
     p.add_argument('--id', required=True, help='Google Doc ID')
-    p.add_argument('--account', default='work', choices=list(ACCOUNTS.keys()))
+    p.add_argument('--account', default=DEFAULT_ACCOUNT, choices=list(ACCOUNTS.keys()))
     p.add_argument('--find', help='replace/linkify: exact text to find')
     p.add_argument('--with', dest='with', help='replace: replacement text')
     p.add_argument('--url', help='linkify: URL to hyperlink --find to')
@@ -505,6 +546,7 @@ def main():
         if not args.expect:
             p.error('delete-row requires --expect, text that must appear in the row being deleted')
         cmd_delete_row(docs, args)
+
 
 if __name__ == '__main__':
     main()

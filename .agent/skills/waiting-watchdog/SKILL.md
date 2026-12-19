@@ -3,6 +3,10 @@ name: waiting-watchdog
 description: Stateful SLA watchdog for things the owner is waiting on from other people (owner + what + SLA hours). Local age-vs-SLA sweep flags breaches; an optional --check-slack pass reads the source Slack thread for an owner reply. Surfaces a briefing-ready report with escalation lines first.
 ---
 
+If LOCAL.md exists in this folder, read it first: it holds this workspace's own names, paths and ids.
+
+Workspace values: the owner's Slack id comes from the `OWNER_SLACK_ID` env var, or from `owner_slack_id` in an optional `local.json` in this folder.
+
 # Waiting-on Watchdog
 
 Tracks everything the owner is **waiting on someone else for** (a decision, a doc, an answer,
@@ -13,7 +17,7 @@ are waiting on the owner for), this is the mirror: things the owner is waiting o
 
 - `add` a waiting-on item with an owner, what's expected, and an SLA in hours.
 - `sweep` (cron, hourly, **pure local, zero-network**): compares `since` age against
-  `sla_hours`. Anything over SLA and still open secondarys to `status=breached`.
+  `sla_hours`. Anything over SLA and still open flips to `status=breached`.
 - `sweep --check-slack` (hourly on the cron host from 14 Oct 2026, and in the morning
   update): for items with a Slack source permalink, reads `conversations.replies` on the
   source thread and auto-closes (`status=answered`) when the owner replied after `since`.
@@ -22,7 +26,7 @@ are waiting on the owner for), this is the mirror: things the owner is waiting o
   Ticket keys are not probes; `done_ticket` is checked by `autoclose_check.py`.
 - `notify [--dry-run]`: ONE Slack DM from the bot to the owner listing every record with
   `notify=true` that was answered since its last notify, by any path (reply, probe,
-  autoclose, manual close). Work Slack only. New records have `notify=true`
+  autoclose, manual close). the work Slack only. New records have `notify=true`
   (`add --no-notify` to opt out); older records stay quiet unless `watch <id> --on`.
 - `moved [--hours 24]`: every record answered in the window, for the morning update's
   "Moved since yesterday" block. Read-only.
@@ -99,7 +103,7 @@ python3 .agent/skills/waiting-watchdog/scripts/waiting_watchdog.py touch WAIT-00
   `ratelimited` answer waits `retry_after` and retries. No model call in the cron.
 - `--check-slack` reuses the `SLACK_USER_TOKEN` from `.agent/skills/slack-connector/token.env`
   (same auth as the mention ledger). It parses the source `permalink` to get channel + thread
-  ts, then treats any non-the owner message in that thread posted after `since` as a reply —
+  ts, then treats any non-owner message in that thread posted after `since` as a reply —
   conservative by design (doesn't try to match the specific owner's Slack user ID, since
   that mapping isn't guaranteed at add-time).
 - `touch` is for a manual nudge you've sent the owner: it resets the SLA clock (`since=now`)

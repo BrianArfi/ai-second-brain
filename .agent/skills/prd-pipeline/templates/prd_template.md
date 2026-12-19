@@ -23,7 +23,7 @@
 
 ## 0. Problem (page one, no solution allowed)
 
-> Rules 1, 2, 4, 11 in `prd_rules.md`. Name no feature, screen or service here. Show the owner this page alone first. Grow the PRD only after he agrees it.
+> Rules 1, 2, 4, 11 in `prd_rules.md`. Name no feature, screen or service here. Show the owner this page alone first. Grow the PRD only after the owner agrees it.
 
 | Field | Details |
 | :--- | :--- |

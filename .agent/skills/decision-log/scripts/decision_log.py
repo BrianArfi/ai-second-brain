@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 decision_log.py - Decision Log: a durable ledger of decisions the owner is tracking
-across Work/Secondary work (Fathom meetings, Slack threads, GDocs, or captured
+across client and employer work (Fathom meetings, Slack threads, GDocs, or captured
 manually), so "what did we decide about X" never has to be re-dug from memory.
 
 Design (2026-07-10, per the owner's harness-upgrade plan):
@@ -39,6 +39,7 @@ PEOPLE_PATH = os.path.join(BASE_DIR, 'journal', 'state', 'people.json')
 sys.path.insert(0, os.path.join(BASE_DIR, '.agent', 'scripts'))
 from work_tree import UNFILED, UnknownNode, resolve_or_die  # noqa: E402
 
+
 def _event(kind, it, summary=''):
     """Append one work-tree history row (node_events.py). Never raises."""
     try:
@@ -53,6 +54,7 @@ WIB = timezone(timedelta(hours=7))
 VALID_STATUS = ('open', 'decided', 'superseded')
 VALID_SOURCE_TYPES = ('fathom', 'slack', 'gdoc', 'manual')
 
+
 # ------------------------------------------------------------------- state --
 
 def load_state():
@@ -61,6 +63,7 @@ def load_state():
             return json.load(f)
     return {'next_seq': 1, 'items': {}, 'last_sweep': None}
 
+
 def save_state(state):
     os.makedirs(os.path.dirname(STATE_PATH), exist_ok=True)
     tmp = STATE_PATH + '.tmp'
@@ -68,11 +71,14 @@ def save_state(state):
         json.dump(state, f, indent=1, ensure_ascii=False)
     os.replace(tmp, STATE_PATH)
 
+
 def slugify(name):
     s = re.sub(r'[^a-z0-9]+', '-', name.strip().lower()).strip('-')
     return s or 'unknown'
 
+
 _PERSON_LOOKUP = None   # cache: {lowercase name/alias/first-name -> canonical slug}
+
 
 def _load_person_lookup():
     """journal/state/people.json is the canonical roster (owned by the
@@ -109,6 +115,7 @@ def _load_person_lookup():
     _PERSON_LOOKUP = lookup
     return lookup
 
+
 def resolve_person_slug(name):
     """Resolve a captured name against the people.json roster (full name /
     alias / unambiguous first name, case-insensitive) -> canonical slug.
@@ -118,13 +125,16 @@ def resolve_person_slug(name):
         return slugify(name or '')
     return _load_person_lookup().get(n.lower()) or slugify(name)
 
+
 def next_id(state):
     seq = state.get('next_seq', 1)
     state['next_seq'] = seq + 1
     return f'DEC-{seq:04d}'
 
+
 def today_wib_date():
     return datetime.now(WIB).date()
+
 
 def parse_deadline(s):
     """Accept YYYY-MM-DD; return as-is (stored as string) or None."""
@@ -136,10 +146,12 @@ def parse_deadline(s):
         sys.exit(f'bad --deadline (expected YYYY-MM-DD): {s}')
     return s
 
+
 def split_names(s):
     if not s:
         return []
     return [x.strip() for x in s.split(',') if x.strip()]
+
 
 # ------------------------------------------------------------------- add ----
 
@@ -184,6 +196,7 @@ def cmd_add(args):
     _event('add', item)
     print(f'added: {iid} - {args.title}')
 
+
 def cmd_refile(args):
     """Move a record to another node. The triage pass runs on this."""
     try:
@@ -203,6 +216,7 @@ def cmd_refile(args):
     save_state(state)
     print(f'{args.item_id}: {was} -> {node}')
 
+
 # ---------------------------------------------------------------- decide ----
 
 def cmd_decide(args):
@@ -221,6 +235,7 @@ def cmd_decide(args):
     _event('decide', it, f"{it.get('title', '')}: {args.decision}")
     print(f'decided: {args.item_id} - {args.decision}')
 
+
 # ------------------------------------------------------------- supersede ----
 
 def cmd_supersede(args):
@@ -234,6 +249,7 @@ def cmd_supersede(args):
     it.update(status='superseded', superseded_by=args.by, updated_at=time.time())
     save_state(state)
     print(f'superseded: {args.item_id} -> {args.by}')
+
 
 # ---------------------------------------------------------------- update ----
 
@@ -270,6 +286,7 @@ def cmd_update(args):
     save_state(state)
     print(f'updated: {args.item_id}')
 
+
 # ------------------------------------------------------------------ list ----
 
 def cmd_list(args):
@@ -286,6 +303,7 @@ def cmd_list(args):
         print(f"{it['id']}  [{it['status']:11s}]  {it['title']}  "
               f"(decider={it['decider']}, deadline={deadline})")
 
+
 # ---------------------------------------------------------------- report ----
 
 def age_str(ts):
@@ -293,6 +311,7 @@ def age_str(ts):
         return '-'
     h = (time.time() - float(ts)) / 3600
     return f'{h/24:.1f}d' if h >= 24 else f'{h:.0f}h'
+
 
 def _first_source(it):
     srcs = it.get('sources') or []
@@ -302,6 +321,7 @@ def _first_source(it):
     label = s.get('label') or s.get('type') or 'source'
     url = s.get('url') or ''
     return f' [{label}]({url})' if url else f' {label}'
+
 
 def cmd_report(args):
     state = load_state()
@@ -364,6 +384,7 @@ def cmd_report(args):
 
     if not (overdue_open or rest_open or decided_recent):
         print('No open or recently-decided items.')
+
 
 # -------------------------------------------------------------------- main --
 
@@ -429,6 +450,7 @@ def main():
         p.print_help()
         sys.exit(1)
     handler(args)
+
 
 READONLY_CMDS = {'report', 'list', 'show'}
 

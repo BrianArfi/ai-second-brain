@@ -28,7 +28,7 @@ from datetime import timezone, timedelta, datetime
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..', '..'))
 
 # The three ledger CLIs below quote Slack text verbatim, codes and all, so the tracker carried
-# `<@U8VMF9CPQ>` where a name belongs. `mentions_only`, not `render`: this file is markdown with
+# a raw user mention code where a name belongs. `mentions_only`, not `render`: this file is markdown with
 # placeholders of its own (`<YYMMDD>`, `<SELLER_PREFIX>`, `<NNNN>` are all in it today) and the
 # full decoder would strip the brackets off each of them.
 sys.path.insert(0, os.path.join(BASE_DIR, '.agent', 'scripts'))
@@ -60,12 +60,14 @@ SCRIPTS = {
     'relevance': ['python3', os.path.join(BASE_DIR, '.agent/scripts/priority_decay.py'), 'report', '--markdown'],
 }
 
+
 def atomic_write(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f:
         f.write(text)
     os.replace(tmp, path)
+
 
 def load_json_safe(path, default):
     if not os.path.exists(path):
@@ -75,6 +77,7 @@ def load_json_safe(path, default):
             return json.load(f)
     except Exception:
         return default
+
 
 def run_report(key):
     cmd = SCRIPTS[key]
@@ -90,6 +93,7 @@ def run_report(key):
         return (out if out else '_(nothing to report)_'), None
     except Exception as e:
         return None, f'! {key} report failed to run: {e}'
+
 
 def health_check():
     commitments = load_json_safe(COMMITMENTS_PATH, {'items': {}})
@@ -113,6 +117,7 @@ def health_check():
         f'| Flagged for escalation | {w_breached} |',
     ]
     return '\n'.join(lines)
+
 
 def render():
     now = datetime.now(WIB).strftime('%Y-%m-%d %H:%M WIB')
@@ -171,6 +176,7 @@ def render():
     for e in errors:
         print(e, file=sys.stderr)
     return 0 if not errors else 1
+
 
 if __name__ == '__main__':
     sys.exit(render())

@@ -3,10 +3,12 @@ name: Interview Assistant
 description: 'Automate candidate pre-interview preparation (CV analysis, question banks, dynamic rubrics) and post-interview assessment (transcript analysis, scorecards, onboarding recommendations) for any job role.'
 ---
 
+If LOCAL.md exists in this folder, read it first: it holds this workspace's own names, paths and ids.
+
 # Interview Assistant Skill
 
 ## Purpose
-Prepare and execute candidate interview loops and assessments for **any role** (Product, Marketing, Engineering, Design, Sales, Operations, etc.) at Work or Secondary. It generates custom interview plans and post-interview assessments dynamically tailored to the target role's seniority and the candidate's CV.
+Prepare and execute candidate interview loops and assessments for **any role** (Product, Marketing, Engineering, Design, Sales, Operations, etc.) at the owner's company or team. It generates custom interview plans and post-interview assessments dynamically tailored to the target role's seniority and the candidate's CV.
 
 ## Capabilities
 1. **CV Parsing & Analysis**: Extract text from CV PDF or Drive files and analyze key strengths to validate and risks to probe.
@@ -26,7 +28,7 @@ Prepare and execute candidate interview loops and assessments for **any role** (
 ## Workflow: Pre-Interview Plan
 
 ### Step 1: Context Harvesting & CV Extraction
-Ask the user for the **Target Role** (and seniority, e.g., Senior PM, Junior Frontend Developer) and **Company Context** (Work, Secondary, ClientB, etc.).
+Ask the user for the **Target Role** (and seniority, e.g., Senior PM, Junior Frontend Developer) and **Company Context** (the company or team the role belongs to).
 If they provide a CV:
 * **Local PDF**: Run the parser script:
   ```bash

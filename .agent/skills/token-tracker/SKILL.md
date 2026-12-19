@@ -3,6 +3,8 @@ name: token-tracker
 description: Records how many tokens and how much money each task type costs, split by interactive, daily-update, mom, prd, weekly-report, subagent, and workflow-agent. Use to see where the budget goes.
 ---
 
+If LOCAL.md exists in this folder, read it first: it holds this workspace's own names, paths and ids.
+
 # token-tracker — Harness Token Consumption per Task Type
 
 Tracks how many tokens (and how much API-equivalent money) the Claude Code
@@ -17,7 +19,7 @@ harness burns, split per task type: `interactive`, `daily-update`, `mom`,
 ## What it does
 
 - **Incremental sweep** of the Claude Code transcript store
-  `~/.claude/projects/-home-you-antigravity-projects-product-second-brain/`
+  `~/.claude/projects/<repo path with every separator turned into a dash>/`
   (ALL `*.jsonl` recursively: sessions, `<session>/subagents/*.jsonl`,
   `<session>/subagents/workflows/wf_*/*.jsonl`). Per file it keeps
   `{mtime, size, summary}` in state and reparses only changed files.
@@ -67,13 +69,17 @@ the runner side instead (run meta `tokens_in/tokens_out/cost_usd`, surfaced by
 `GET /api/ai-task`). The `ai-<kind>` join stays in for the day transcripts
 appear.
 
-## Cron (the owner installs; on-window rule 12:30–22:00 WIB)
+## Cron (the owner installs; on-window rule 12:30 to 22:00 WIB)
 
 Cron runs on the WSL automation host only. Do not install on macOS.
 
 ```
-50 12,18 * * * flock -n /tmp/token_tracker.lock python3 ./.agent/skills/token-tracker/scripts/token_usage.py sweep >> ./.agent/skills/token-tracker/token_tracker_cron.log 2>&1
+50 12,18 * * * flock -n /tmp/token_tracker.lock python3 <repo>/.agent/skills/token-tracker/scripts/token_usage.py sweep >> <repo>/.agent/skills/token-tracker/token_tracker_cron.log 2>&1
 ```
+
+## Settings
+
+- `TOKEN_TRACKER_EXTRA_SLUGS` (default empty): comma-separated extra `~/.claude/projects/` folder names that also hold this repo's sessions (history copied from another machine). Set it as an env var, or as `TOKEN_TRACKER_EXTRA_SLUGS` in `local.json` next to this file (read on every run, so cron sees it).
 
 ## Wiring (dashboard + registries)
 

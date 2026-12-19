@@ -22,6 +22,7 @@ PROBE_TARGETS = [
     ("zai", "glm-5.3-flash"),  # resubscribed + probed OK 2026-09-21
 ]
 
+
 def main():
     cfg = run.load_config()
     known = cfg.get("known_agy_models", [])
@@ -36,6 +37,7 @@ def main():
         })
         sys.stderr.write(f"[probe] {model}[{backend}] @WIB {hour}h: {'ok' if ok else reason} {meta['latency_ms']}ms\n")
     run.write_summary(cfg)
+
 
 if __name__ == "__main__":
     main()

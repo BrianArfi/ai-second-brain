@@ -18,8 +18,17 @@ import urllib.request
 SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOKEN_FILE = os.path.join(SKILL_DIR, "token.json")
 
-# Seller Portal, Work. The file this was written for.
-DEFAULT_FILE = "HSmQTNkLKrVoPSuz2WCEyI"
+def default_file():
+    """Default file key: env FIGMA_DEFAULT_FILE, else `FIGMA_DEFAULT_FILE` in this skill's
+    local.json, else empty (then --file is required)."""
+    if os.environ.get("FIGMA_DEFAULT_FILE"):
+        return os.environ["FIGMA_DEFAULT_FILE"]
+    try:
+        with open(os.path.join(SKILL_DIR, "local.json"), encoding="utf-8") as f:
+            return str(json.load(f).get("FIGMA_DEFAULT_FILE") or "")
+    except (OSError, ValueError, AttributeError):
+        return ""
+
 
 def load_token(explicit=None):
     if explicit:
@@ -32,6 +41,7 @@ def load_token(explicit=None):
         if tok:
             return tok, TOKEN_FILE
     return None, None
+
 
 def call(path, token):
     req = urllib.request.Request(
@@ -49,10 +59,11 @@ def call(path, token):
     except Exception as e:  # network, DNS, timeout
         return 0, str(e)
 
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--token")
-    ap.add_argument("--file", default=DEFAULT_FILE)
+    ap.add_argument("--file", default=default_file())
     args = ap.parse_args()
 
     token, source = load_token(args.token)
@@ -78,6 +89,10 @@ def main():
 
     print(f"account      : {body.get('email')} ({body.get('handle')})")
 
+    if not args.file:
+        print("\nNo file key. Pass --file <FILE_KEY> or set FIGMA_DEFAULT_FILE.")
+        return 2
+
     print(f"\nchecking file {args.file} ...")
     code, body = call(f"/files/{args.file}?depth=1", token)
     if code != 200:
@@ -95,6 +110,7 @@ def main():
 
     print("\nPASS. Figma REST access is working.")
     return 0
+
 
 if __name__ == "__main__":
     sys.exit(main())

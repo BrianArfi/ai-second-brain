@@ -4,7 +4,7 @@
 **Date:** [Current Date]  
 **Target Role:** [Target Role & Seniority]  
 **Date of Assessment:** [Current Date]  
-**Assessor:** Work Hiring Loop (Interviewed by Your Name)  
+**Assessor:** Your Team Hiring Loop (Interviewed by Your Name)  
 **Target Audience:** Hiring Manager / Leadership Team  
 **Status:** Completed Assessment (Draft for Review)  
 

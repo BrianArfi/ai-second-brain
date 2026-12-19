@@ -6,11 +6,41 @@ import google_auth_httplib2
 # Configure constants
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, '..', '..', '..'))
-MASTER_LIST_MD = os.path.join(REPO_ROOT, 'Clients', 'Work', 'Marketplace', 'Master_Product_List_Restructured.md')
-SHEET_ID = '<YOUR_DRIVE_ID>'
 
-# Add work-drive-connector to path for auth
-DRIVE_CONNECTOR_DIR = os.path.join(SCRIPT_DIR, '..', 'work-drive-connector')
+
+def _setting(env_name, default):
+    """A workspace value: the env var, else `env_name` in local.json next to SKILL.md, else default."""
+    if os.environ.get(env_name):
+        return os.environ[env_name]
+    try:
+        with open(os.path.join(SCRIPT_DIR, 'local.json'), encoding='utf-8') as f:
+            value = json.load(f).get(env_name)
+        if value not in (None, ''):
+            return str(value)
+    except (OSError, ValueError, AttributeError):
+        pass
+    return default
+
+
+def _default_connector():
+    """work-drive-connector, else the one other *-drive-connector that is not personal or secondary."""
+    skills = os.path.join(SCRIPT_DIR, '..')
+    if os.path.isdir(os.path.join(skills, 'work-drive-connector')):
+        return 'work-drive-connector'
+    others = sorted(d for d in os.listdir(skills) if d.endswith('-drive-connector')
+                    and d[:-len('-drive-connector')] not in ('work', 'personal', 'google', 'secondary'))
+    return others[0] if len(others) == 1 else 'work-drive-connector'
+
+
+# Where the local list lives (path from the repo root), the Google Sheet id and the Drive connector folder.
+# Set them with env vars MASTER_LIST_MD, MASTER_LIST_SHEET_ID, MASTER_LIST_CONNECTOR, or with
+# the same keys in local.json next to this script.
+MASTER_LIST_MD = os.path.join(REPO_ROOT, *_setting('MASTER_LIST_MD',
+                                                   'Master_Product_List_Restructured.md').split('/'))
+SHEET_ID = _setting('MASTER_LIST_SHEET_ID', '<YOUR_SHEET_ID>')
+
+# Add the Drive connector to path for auth
+DRIVE_CONNECTOR_DIR = os.path.join(SCRIPT_DIR, '..', _setting('MASTER_LIST_CONNECTOR', _default_connector()))
 if DRIVE_CONNECTOR_DIR not in sys.path:
     sys.path.append(DRIVE_CONNECTOR_DIR)
 from gdrive_manager import authenticate
@@ -42,6 +72,7 @@ TAB_SCHEMAS = {
         ],
     },
 }
+
 
 def update_markdown(component, feature, details, version, status, prd_url, prd_title, dry_run=False):
     print(f"Updating local MD file: {MASTER_LIST_MD}...")
@@ -76,8 +107,8 @@ def update_markdown(component, feature, details, version, status, prd_url, prd_t
     # table_content captured a truncated prefix like "| **ExampleBank Image Export** |".
     # The write-back then appended the new row after that prefix and orphaned the
     # rest of the original row onto its own line. Every registration corrupted one
-    # more row that way. Repaired 11 Sep 2026, after three rows in the E-commerce
-    # Core and B2C tables had to be re-joined by hand.
+    # more row that way. Repaired 11 Sep 2026, after three rows in two component
+    # tables had to be re-joined by hand.
     table_pattern = r"\| Feature \|[^\n]*\n\|[^\n]*\n((?:\|[^\n]*\n)+)"
     table_match = re.search(table_pattern, comp_section[version_match.end():])
     if not table_match:
@@ -107,12 +138,15 @@ def update_markdown(component, feature, details, version, status, prd_url, prd_t
     print("Markdown update complete.")
     return True
 
+
 def get_sheets_service():
     creds = authenticate()
     return build('sheets', 'v4', http=google_auth_httplib2.AuthorizedHttp(creds, http=httplib2.Http(timeout=60)))
 
+
 def _norm_cell(v):
     return str(v).strip()
+
 
 def _norm_row(row):
     """Canonical form of a row for equality checks: strings, stripped, no trailing blanks.
@@ -124,6 +158,7 @@ def _norm_row(row):
     while cells and not cells[-1]:
         cells.pop()
     return tuple(cells)
+
 
 def _find_component(grid, component, match_col, l0_col):
     """Return (found, l0) by matching the component name in that tab's component column."""
@@ -139,9 +174,11 @@ def _find_component(grid, component, match_col, l0_col):
             return True, l0
     return False, ''
 
+
 # Two sentinels that are never real detail text.
 _ITEM_PROBE_A = '\x00__L3_PROBE_A__'
 _ITEM_PROBE_B = '\x00__L3_PROBE_B__'
+
 
 def _row_consumes_item(build_row, ctx):
     """True if this tab's row schema actually places the L3 detail item in the row.
@@ -155,6 +192,7 @@ def _row_consumes_item(build_row, ctx):
         return build_row(ctx, _ITEM_PROBE_A) != build_row(ctx, _ITEM_PROBE_B)
     except Exception:
         return True
+
 
 def _update_sheet_tab(service, tab_name, component, feature, details, phase,
                       prd_status, build_status, prd_url, prd_title, dry_run=False):
@@ -242,11 +280,12 @@ def _update_sheet_tab(service, tab_name, component, feature, details, phase,
           f"skipped {len(skipped)} duplicate(s)).")
     return True
 
+
 def main():
     parser = argparse.ArgumentParser(
-        description="Register a PRD in the Work Master Product List (local MD + both sheet tabs).")
+        description="Register a PRD in the Master Product List (local MD + both sheet tabs).")
     parser.add_argument('--component', required=True,
-                        help="L1 component, e.g. 'E-commerce Front-end Builder'. Must already exist in the sheet.")
+                        help="L1 component, e.g. 'Storefront Builder'. Must already exist in the sheet.")
     parser.add_argument('--feature', required=True, help="L2 feature name.")
     parser.add_argument('--details', required=True,
                         help="L3 detail items, semicolon-separated. Each becomes its own row.")
@@ -278,6 +317,7 @@ def main():
         print("\nOne or more tabs were not updated. Fix the component name and re-run; "
               "nothing was partially written to a tab that failed lookup.")
         sys.exit(1)
+
 
 if __name__ == "__main__":
     main()

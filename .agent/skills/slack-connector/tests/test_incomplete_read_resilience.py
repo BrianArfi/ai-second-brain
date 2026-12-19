@@ -5,8 +5,10 @@ _build_user_name_map, killed list_joined_channels, and lost all 269 channels.
 """
 import http.client
 import importlib.util
+import json
 import os
 import sys
+import tempfile
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..', '..'))
 spec = importlib.util.spec_from_file_location(
@@ -17,6 +19,13 @@ sc = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sc)
 
 sc.BASE_BACKOFF_SECONDS = 0  # no real sleeping in the test
+
+# Self-contained: use a seeded temp cache, never the workspace's real journal/state file,
+# so the test gives the same result in a bare checkout and in a workspace with a live cache.
+_tmpdir = tempfile.TemporaryDirectory()
+sc.USER_NAMES_CACHE = os.path.join(_tmpdir.name, 'slack_user_names.json')
+with open(sc.USER_NAMES_CACHE, 'w', encoding='utf-8') as _f:
+    json.dump({"U1": "Test User", "U2": "Other User"}, _f)
 
 failures = []
 

@@ -5,6 +5,8 @@ Provides upload, search, and read for Secondary's Google Drive.
 Uses credentials specific to Secondary's Drive.
 """
 import os
+import json
+import re
 import sys
 import argparse
 import mimetypes
@@ -18,6 +20,22 @@ import signal
 
 # Global timeout: 180 seconds
 ACCOUNT_NAME = 'secondary'
+
+
+def _author():
+    """Author line for converted docs: $GDRIVE_AUTHOR, else `GDRIVE_AUTHOR` in local.json next to this script, else a placeholder."""
+    if os.environ.get('GDRIVE_AUTHOR'):
+        return os.environ['GDRIVE_AUTHOR']
+    try:
+        local = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'local.json')
+        with open(local, encoding='utf-8') as f:
+            value = json.load(f).get('GDRIVE_AUTHOR')
+        if value:
+            return str(value)
+    except (OSError, ValueError, AttributeError):
+        pass
+    return 'Your Name'
+
 
 def _format_pass(file_id, file_metadata, label):
     """Pageless + content-aware column widths, on any convert that produced a Doc.
@@ -36,6 +54,7 @@ def _format_pass(file_id, file_metadata, label):
         auto_format(file_id, ACCOUNT_NAME, label=label)
     except Exception as e:
         print(f"[format_pass] skipped ({type(e).__name__}: {e})")
+
 
 def timeout_handler(signum, frame):
     print("[ERROR] Google Drive Manager timed out after 180 seconds", file=sys.stderr)
@@ -90,6 +109,7 @@ def authenticate():
             token.write(creds.to_json())
     return creds
 
+
 def upload_file(file_path, folder_id=None, convert_to_docs=False, share=False):
     """Upload a file to Secondary's Google Drive."""
     creds = authenticate()
@@ -142,7 +162,7 @@ def upload_file(file_path, folder_id=None, convert_to_docs=False, share=False):
 
             today = datetime.now().strftime('%Y-%m-%d')
             # Author and date placed perfectly after title
-            header = f"# {clean_title}\n\n**Author:** Your Name\n\n**Date:** {today}\n\n---\n\n"
+            header = f"# {clean_title}\n\n**Author:** {_author()}\n\n**Date:** {today}\n\n---\n\n"
             md_content = header + md_content
 
             html_body = markdown.markdown(md_content, extensions=['tables', 'nl2br'])
@@ -216,6 +236,8 @@ def upload_file(file_path, folder_id=None, convert_to_docs=False, share=False):
         print(f"An error occurred: {e}")
         return None
 
+
+
 def update_file(file_id, file_path, convert_to_docs=False):
     """Update an existing file in Secondary's Google Drive."""
     creds = authenticate()
@@ -260,7 +282,7 @@ def update_file(file_id, file_path, convert_to_docs=False):
             md_content = re.sub(r'([^\n])\n(\s*[-*]\s)', r'\1\n\n\2', md_content)
 
             today = datetime.now().strftime('%Y-%m-%d')
-            header = f"# {clean_title}\n\n**Author:** Your Name\n\n**Date:** {today}\n\n---\n\n"
+            header = f"# {clean_title}\n\n**Author:** {_author()}\n\n**Date:** {today}\n\n---\n\n"
             md_content = header + md_content
 
             html_body = markdown.markdown(md_content, extensions=['tables', 'nl2br'])
@@ -355,6 +377,7 @@ def search_files(query):
     except Exception as e:
         print(f"An error occurred: {e}")
 
+
 def read_file(file_id):
     """Read/Download content from Secondary's Google Drive."""
     creds = authenticate()
@@ -398,6 +421,7 @@ def read_file(file_id):
 
     except Exception as e:
         print(f"An error occurred: {e}")
+
 
 def list_comments(file_id, json_output=False):
     """List comments on a Secondary Drive file."""
@@ -452,6 +476,7 @@ def list_comments(file_id, json_output=False):
     except Exception as e:
         print(f"An error occurred: {e}")
 
+
 def main():
     parser = argparse.ArgumentParser(description='Secondary Drive Manager: Upload, Search, Read.')
     subparsers = parser.add_subparsers(dest='command', help='Available commands')
@@ -497,6 +522,7 @@ def main():
         list_comments(args.id, args.json)
     else:
         parser.print_help()
+
 
 if __name__ == '__main__':
     main()

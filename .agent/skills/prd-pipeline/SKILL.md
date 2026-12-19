@@ -3,6 +3,8 @@ name: PRD Pipeline
 description: A 4-state autonomous pipeline that harvests context, drafts a world-class PRD, stress-tests it through a scored quality rubric, and generates engineering-ready tickets.
 ---
 
+If LOCAL.md exists in this folder, read it first: it holds this workspace's own names, paths and ids.
+
 # PRD Pipeline Skill
 
 ## Purpose

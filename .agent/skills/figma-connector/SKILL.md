@@ -3,6 +3,8 @@ name: Figma Connector
 description: A skill to interact with Figma API for extracting design data, comments, and images, specifically tailored for PRD generation.
 ---
 
+If LOCAL.md exists in this folder, read it first: it holds this workspace's own names, paths and ids.
+
 # Figma Connector
 
 This skill allows you to interact with Figma files to extract information necessary for creating Product Requirements Documents (PRDs).

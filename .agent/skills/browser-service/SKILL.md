@@ -3,6 +3,8 @@ name: Browser Service
 description: Ensures the Chrome CDP browser service is running before any browser interaction. Must be invoked before using browser_subagent.
 ---
 
+If LOCAL.md exists in this folder, read it first: it holds this workspace's own names, paths and ids.
+
 # Browser Service Skill
 
 This skill ensures the headless Chromium CDP (Chrome DevTools Protocol) service is running on `127.0.0.1:9222` before any browser tool usage. **You MUST run this skill's check before every `browser_subagent` call.**

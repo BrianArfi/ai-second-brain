@@ -3,6 +3,8 @@ name: GDoc Surgical Editor
 description: Targeted in-place edits to existing Google Docs (replace text, hyperlink text, append sections, insert table rows) via the Docs API - preserves hand edits, comments, images, and sharing. Use INSTEAD of re-uploading whenever a doc already exists.
 ---
 
+If LOCAL.md exists in this folder, read it first: it holds this workspace's own names, paths and ids.
+
 # GDoc Surgical Editor
 
 Make **surgical, in-place edits** to a Google Doc instead of overwriting it.
@@ -29,7 +31,7 @@ token is valid for the Docs API too - no extra scopes or re-auth needed).
 
 ## Commands
 
-All commands: `python3 .agent/skills/gdoc-surgical/gdoc_surgical.py <cmd> --id DOC_ID --account <account>`
+All commands: `python3 .agent/skills/gdoc-surgical/gdoc_surgical.py <cmd> --id DOC_ID --account <account>` (`work`, `personal` or `secondary`; default `work`, which is the work-drive-connector folder, or the workspace's one other primary Drive connector)
 
 ```bash
 # 1. ALWAYS read first - see the doc's structure + verify your target text

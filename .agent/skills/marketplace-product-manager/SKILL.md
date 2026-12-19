@@ -1,7 +1,9 @@
 ---
 name: Marketplace Product Manager
-description: Expert product manager skill for creating, refining, and challenging world-class marketplace PRDs. Identifies gaps, enforces "Work Standard" quality, and ensures strict Gherkin-style user stories.
+description: Expert product manager skill for creating, refining, and challenging world-class marketplace PRDs. Identifies gaps, enforces the workspace PRD standard, and ensures strict Gherkin-style user stories.
 ---
+
+If LOCAL.md exists in this folder, read it first: it holds this workspace's own names, paths and ids.
 
 # Marketplace Product Manager Skill
 
@@ -18,9 +20,9 @@ To act as a Senior Product Manager who ensures every PRD is "World-Class," "Comp
 When asked to "create" or "improve" a PRD, follow this 3-step process:
 
 ### Pass 1: Structure & Preservation
-Ensure the document follows the **Work Standard Template**. If the input is a rough draft, map it to this structure WITHOUT losing data. **Do not remove** sections from the original intent unless explicitly instructed; instead, mark them as "Descoped" or "Future Phase" if they seem irrelevant, or better yet, verify their relevance.
+Ensure the document follows the **PRD Standard Template**. If the input is a rough draft, map it to this structure WITHOUT losing data. **Do not remove** sections from the original intent unless explicitly instructed; instead, mark them as "Descoped" or "Future Phase" if they seem irrelevant, or better yet, verify their relevance.
 
-**Work Standard Template**:
+**PRD Standard Template** (the workspace may rename it in LOCAL.md):
 1.  **Metadata Table**: Project, Status, Owner, Date.
 2.  **Executive Summary**: The "Why" and "What".
 3.  **Roles & Permissions (RBAC)**: Who can do what?

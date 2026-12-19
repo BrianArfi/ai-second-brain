@@ -27,6 +27,7 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/126.0 Safari/537.36")
 SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+
 def load_cookie(arg):
     if arg:
         return arg.strip()
@@ -39,6 +40,7 @@ def load_cookie(arg):
             if line.startswith("FATHOM_SESSION=") and "=" in line:
                 return line.split("=", 1)[1].strip()
     sys.exit("No Fathom session cookie. Pass --cookie, set FATHOM_SESSION, or add it to token.env.")
+
 
 def http_get(url, cookie, tries=6, binary=True):
     req = urllib.request.Request(url, headers={
@@ -57,6 +59,7 @@ def http_get(url, cookie, tries=6, binary=True):
             time.sleep(2)  # WSL DNS over UDP is flaky; TCP retries usually win
     raise SystemExit(f"GET failed after {tries} tries: {url} ({last})")
 
+
 def parse_ts(s):
     s = s.strip()
     if ":" in s:
@@ -64,9 +67,11 @@ def parse_ts(s):
         return parts[0] * 60 + parts[1] if len(parts) == 2 else parts[0] * 3600 + parts[1] * 60 + parts[2]
     return float(s)
 
+
 def recording_id(call):
     m = re.search(r"(\d{6,})", call)
     return m.group(1) if m else call
+
 
 def parse_playlist(text):
     """Return list of (cum_start_seconds, duration, chunk_path)."""
@@ -81,6 +86,7 @@ def parse_playlist(text):
             t += dur or 6.0
             dur = None
     return chunks
+
 
 def main():
     ap = argparse.ArgumentParser()
@@ -157,6 +163,7 @@ def main():
         print(f"  ts {tgt} -> {out} (nearest {best_d:.1f}s)")
 
     print("Done:", args.out)
+
 
 if __name__ == "__main__":
     main()

@@ -34,15 +34,40 @@ sys.path.insert(0, str(REPO_ROOT / '.agent' / 'scripts'))
 from file_utils import assert_drive_result  # Drive Operation Verification (CLAUDE.md)
 from gates import outbound as _outbound_gate  # em-dash + Fathom link gate, shared with the hook
 
-ACCOUNT_TOKENS = {
-    "work": REPO_ROOT / ".agent/skills/work-drive-connector/token.json",
-    "personal": REPO_ROOT / ".agent/skills/personal-drive-connector/token.json",
-}
+SKILLS_DIR = REPO_ROOT / ".agent" / "skills"
+_SUFFIX = "-drive-connector"
+
+
+def _canon(account):
+    """Real account name. "work" means work-drive-connector; if the workspace has no such
+    folder, it means the one other *-drive-connector that is not personal or secondary."""
+    if account == "work" and not (SKILLS_DIR / ("work" + _SUFFIX)).is_dir():
+        others = sorted(p.name[:-len(_SUFFIX)] for p in SKILLS_DIR.glob("*" + _SUFFIX)
+                        if p.name[:-len(_SUFFIX)] not in ("work", "personal", "google", "secondary"))
+        if len(others) == 1:
+            return others[0]
+    return account
+
+
+def connector_dir(account):
+    """Folder holding token.json. personal = personal-drive-connector (older name: google-drive-connector)."""
+    account = _canon(account)
+    names = (("personal" + _SUFFIX, "google" + _SUFFIX) if account == "personal" else (account + _SUFFIX,))
+    for n in names:
+        if (SKILLS_DIR / n).is_dir():
+            return SKILLS_DIR / n
+    return SKILLS_DIR / names[0]
+
+
+DEFAULT_ACCOUNT = _canon("work")
+ACCOUNT_TOKENS = {a: connector_dir(a) / "token.json" for a in sorted({"work", "personal", DEFAULT_ACCOUNT})}
+
 
 def profile_dir(account):
-    d = SKILL_DIR / "profile" / account
+    d = SKILL_DIR / "profile" / _canon(account)
     d.mkdir(parents=True, exist_ok=True)
     return str(d)
+
 
 def chromium_executable():
     """Pick a WORKING ms-playwright chromium build (some bundled revisions ship a
@@ -70,6 +95,7 @@ def chromium_executable():
         except Exception:
             continue
     return None  # fall back to Playwright default
+
 
 # ----------------------------- login -----------------------------
 def cmd_login(args):
@@ -112,6 +138,7 @@ def cmd_login(args):
           "[login] could not confirm sign-in; re-run and complete login in the window")
     return 0 if ok else 2
 
+
 # --------------------------- commenting ---------------------------
 def post_one(page, anchor, text):
     """Find `anchor`, select it, open a comment, type `text`, submit. Returns True/False."""
@@ -153,6 +180,7 @@ def post_one(page, anchor, text):
         return !!a && a.getAttribute('aria-label') === 'Comment draft';
     }""")
     return not still_open
+
 
 def cmd_comment(args):
     items = (json.load(sys.stdin) if args.items == "-"
@@ -209,6 +237,7 @@ def cmd_comment(args):
     assert_drive_result(ok_id, f"gdoc_comment post ({posted}/{len(items)} items posted)")
     return 0
 
+
 def verify(doc_id, account, items):
     """Read comments back via Drive API; confirm kix anchors + matching quoted text."""
     try:
@@ -253,23 +282,25 @@ def verify(doc_id, account, items):
         else:
             print(f"  NOT ANCHORED (orphaned/failed)         <- {it['anchor'][:45]!r}")
 
+
 def main():
     ap = argparse.ArgumentParser(description="Create anchored comments on a Google Doc via the editor")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     lp = sub.add_parser("login", help="one-time interactive sign-in (headed)")
-    lp.add_argument("--account", choices=list(ACCOUNT_TOKENS), default="work")
+    lp.add_argument("--account", choices=list(ACCOUNT_TOKENS), default=DEFAULT_ACCOUNT)
     lp.set_defaults(func=cmd_login)
 
     cp = sub.add_parser("comment", help="post anchored comments")
     cp.add_argument("--doc", required=True, help="Google Doc ID")
-    cp.add_argument("--account", choices=list(ACCOUNT_TOKENS), default="work")
+    cp.add_argument("--account", choices=list(ACCOUNT_TOKENS), default=DEFAULT_ACCOUNT)
     cp.add_argument("--items", required=True, help="JSON file of [{anchor,text}], or - for stdin")
     cp.add_argument("--headed", action="store_true", help="show the browser (debug)")
     cp.set_defaults(func=cmd_comment)
 
     args = ap.parse_args()
     sys.exit(args.func(args))
+
 
 if __name__ == "__main__":
     main()

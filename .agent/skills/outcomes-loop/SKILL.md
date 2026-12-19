@@ -3,6 +3,8 @@ name: outcomes-loop
 description: Post-launch outcomes loop - tracks shipped features against PRD success-criteria metrics, pulled from Mixpanel and Metabase on a weekly cadence.
 ---
 
+If LOCAL.md exists in this folder, read it first: it holds this workspace's own names, paths and ids.
+
 # Outcomes Loop
 
 Closes the loop between "we shipped it" and "did it work." For each shipped
@@ -37,7 +39,7 @@ State: `journal/state/outcomes.json`
 # Register a shipped feature
 python3 .agent/skills/outcomes-loop/scripts/outcomes_loop.py add-feature \
   --title "OTO Logistics Aggregator" --shipped-on 2026-07-01 \
-  --project "Work/Ecommerce" \
+  --project "Acme/Ecommerce" \
   --prd "https://docs.google.com/document/d/..." \
   --review-until 2026-08-01
 
@@ -79,12 +81,12 @@ followed by `report` embedded in the Monday morning/weekly-report SOP.
 - Sources: Mixpanel via `.agent/skills/mixpanel-connector/scripts/mixpanel_client.py`
   (`query-events` / `query-funnel` / `retention`); Metabase via
   `.agent/skills/metabase-connector/scripts/metabase.js sql <db_id> "<query>"`
-  (base `metabase.yourcompany.me`, db_id 2 for the main app DB — confirm
+  (base `metabase.example.com`, db_id 2 for the main app DB - confirm
   per-metric).
 - `check` NEVER crashes the run over one bad metric. A Metabase non-zero exit,
   or any response text matching an auth-shaped pattern (`401`,
   "unauthenticated", "unauthorized", "session expired", "fetch failed",
-  DNS/connection failures), secondarys that metric's `status` to `needs_reauth`,
+  DNS/connection failures), flips that metric's `status` to `needs_reauth`,
   sets `needs_reauth: true` at the top of state, and the heartbeat row for
   `outcomes-loop` carries `--needs-reauth`. Mixpanel plan/quota errors (e.g.
   HTTP 402 "plan does not allow API calls") are treated as `no_data`, not

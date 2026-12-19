@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import { fileURLToPath } from "url";
 
 // Safe .env loader (removes external dependency on 'dotenv' package)
 function loadEnv() {
@@ -33,7 +34,17 @@ function loadEnv() {
 
 loadEnv();
 
-const BASE_URL = process.env.METABASE_BASE_URL || "https://metabase.yourcompany.me";
+// Workspace value: env var, else the key in local.json next to SKILL.md, else a generic default.
+function localValue(key) {
+  try {
+    const file = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "local.json");
+    const value = JSON.parse(fs.readFileSync(file, "utf-8"))[key];
+    if (value) return String(value);
+  } catch (err) { /* no local.json: use the default */ }
+  return undefined;
+}
+
+const BASE_URL = process.env.METABASE_BASE_URL || localValue("METABASE_BASE_URL") || "https://metabase.yourcompany.me";
 const USERNAME = process.env.METABASE_USERNAME;
 const PASSWORD = process.env.METABASE_PASSWORD;
 const SESSION_FILE = path.join(process.cwd(), ".metabase_session");

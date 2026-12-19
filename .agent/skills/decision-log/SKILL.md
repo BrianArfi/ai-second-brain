@@ -1,7 +1,9 @@
 ---
 name: decision-log
-description: Durable ledger of decisions the owner tracks across Work/Secondary (from Fathom meetings, Slack, GDocs, or captured manually) - "what did we decide about X" without re-digging through memory. No cron; capture is Claude-driven via /mom and morning/evening update SOPs.
+description: Durable ledger of decisions the owner tracks across their clients and employers (from Fathom meetings, Slack, GDocs, or captured manually) - "what did we decide about X" without re-digging through memory. No cron; capture is Claude-driven via /mom and morning/evening update SOPs.
 ---
+
+If LOCAL.md exists in this folder, read it first: it holds this workspace's own names, paths and ids.
 
 ## Capabilities
 
@@ -15,11 +17,11 @@ description: Durable ledger of decisions the owner tracks across Work/Secondary 
 # capture a new open decision (surfaced e.g. during /mom or a meeting)
 python3 .agent/skills/decision-log/scripts/decision_log.py add \
   --title "Q3 pricing floor for B2C bundles" \
-  --decider "YourManager Teammate" \
+  --decider "Jane Manager" \
   --deadline 2026-07-20 \
   --project "Example App" \
   --source "https://fathom.video/calls/12345" --source-type fathom --source-label "Fathom" \
-  --stakeholders "YourManager Teammate"
+  --stakeholders "Jane Manager, Sam Roe"
 
 # mark it decided
 python3 .agent/skills/decision-log/scripts/decision_log.py decide DEC-0001 \
@@ -30,7 +32,7 @@ python3 .agent/skills/decision-log/scripts/decision_log.py supersede DEC-0001 --
 
 # patch fields / add a source or stakeholder after the fact
 python3 .agent/skills/decision-log/scripts/decision_log.py update DEC-0001 \
-  --add-source "https://yourcompany.slack.com/archives/..." --source-type slack \
+  --add-source "https://example.slack.com/archives/..." --source-type slack \
   --add-stakeholders "Alex Doe"
 
 # list (for quick scanning; use report for briefings)

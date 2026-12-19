@@ -3,6 +3,8 @@ name: agy-bridge
 description: Optional cost saver that routes bulk mechanical work to a non-Claude model. Use for harvest, critic, and research offload; never for synthesis or strategy. Fully skippable, the harness works without it.
 ---
 
+If LOCAL.md exists in this folder, read it first: it holds this workspace's own names, paths and ids.
+
 # agy-bridge
 
 ## OPTIONAL - Claude-only mode is fully supported
@@ -99,8 +101,8 @@ read time in `aggregate()` from the backend's current `flat_rate` flag, not from
   `GET /api/agy-cost` (the `agy_cost_summary.json` that every call rolls up).
 
 ⚠️ **Decision locked (2026-07-04), now moot on the cost axis:** cost logs showed Gemini 3.5 Flash
-($1.50/$9) pricier per-call than Haiku ($1/$5), with glm-5.2 ($0.60/$2.20) ~50% cheaper. the owner
-kept **Flash at the head of `bulk-cheap`** anyway, because his Gemini subscription was otherwise
+($1.50/$9) pricier per-call than Haiku ($1/$5), with glm-5.2 ($0.60/$2.20) ~50% cheaper. The owner
+kept **Flash at the head of `bulk-cheap`** anyway, because their Gemini subscription was otherwise
 idle and utilizing it beat per-call savings. With z.ai retired 2026-07-27 the cheaper alternative
 is gone, so Flash leads on the original rationale alone. See `_bulk_cheap_note` in models.json.
 

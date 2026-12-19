@@ -3,6 +3,8 @@ name: Google Docs Writer (Legacy)
 description: Legacy skill — upload markdown as formatted Google Docs via MCP HTML conversion. Prefer gdocs-create for new docs and work/personal-drive-connector for updates.
 ---
 
+If LOCAL.md exists in this folder, read it first: it holds this workspace's own names, paths and ids.
+
 # Google Docs Writer Skill (Legacy)
 
 > **Prefer `gdocs-create` for new docs and `work-drive-connector`/`personal-drive-connector` for updates.**

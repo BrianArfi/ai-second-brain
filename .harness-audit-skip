@@ -15,3 +15,5 @@ CODE_OF_CONDUCT.md
 tools/harness-tools
 # Deliberately public personal material (the workshop deck, written in the owner's voice).
 docs/workshop
+# Credential lookup helper: its file name contains "secrets" but it holds no secret, only the search order.
+.agent/scripts/harness_secrets.py

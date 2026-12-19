@@ -14,7 +14,7 @@ Three layers:
   2. CAPABILITY routing: a task resolves a capability (bulk-cheap / reasoning /
      cross-lineage / long-context) -> ordered candidate models in models.json.
   3. TIME routing (measured, phased): `time_routing` off|advisory|on. 'advisory' logs the
-     reorder it WOULD do (unverified peak_wib seed) but applies nothing; secondary to 'on' after
+     reorder it WOULD do (unverified peak_wib seed) but applies nothing; switch to 'on' after
      `--analyze` confirms peak windows from the SAME telemetry log.
 
 Cost contract: subscription backends are NOT free. Every model has a per-Mtok rate in
@@ -67,6 +67,7 @@ LOG_PATH = os.path.join(DATA_DIR, "agy_usage_log.jsonl")
 SUMMARY_PATH = os.path.join(DATA_DIR, "agy_cost_summary.json")
 WIB = timezone(timedelta(hours=7))
 
+
 def resolve_agy_bin():
     """Locate the `agy` CLI. cron runs with a minimal PATH that omits
     ~/.local/bin, so shutil.which alone returns None under cron even though the
@@ -80,6 +81,7 @@ def resolve_agy_bin():
             return p
     return "agy"  # last resort; run_agy handles the FileNotFoundError gracefully
 
+
 AGY_BIN = resolve_agy_bin()
 
 AUTH_MARKERS = (
@@ -90,9 +92,11 @@ UNAVAIL_MARKERS = (
     "model not found", "unknown model", "not available", "unsupported model", "invalid model",
 )
 
+
 # ---------- config + time ----------
 
 LOCAL_CONFIG = os.path.join(HERE, "models.local.json")
+
 
 def _deep_merge(base, over):
     """Dict keys merge recursively; anything else is replaced outright.
@@ -107,6 +111,7 @@ def _deep_merge(base, over):
         else:
             out[k] = v
     return out
+
 
 def load_config(merge_local=True):
     """models.json holds shipped defaults; models.local.json holds THIS install's
@@ -128,6 +133,7 @@ def load_config(merge_local=True):
             print(f"[agy-bridge] ignoring unreadable models.local.json: {e}", file=sys.stderr)
     return cfg
 
+
 def wib_now():
     """Return (hour:int, iso_ts:str) in WIB. Honors AGY_BRIDGE_FAKE_WIB_HOUR for tests."""
     try:
@@ -142,6 +148,7 @@ def wib_now():
     if fake not in (None, ""):
         hour = int(fake) % 24
     return hour, now.isoformat(timespec="seconds")
+
 
 # ---------- pricing ----------
 
@@ -158,15 +165,18 @@ def model_price(model, cfg):
             return price, (fam in est_keys or model in est_keys)
     return None, True  # unknown -> flagged, treated as 0 cost
 
+
 def claude_tier_price(tier, cfg):
     tiers = cfg.get("model_prices", {}).get("claude_tiers", {})
     return tiers.get(tier) or tiers.get("main-loop") or [0, 0]
+
 
 def is_flat_rate(backend, cfg):
     """True for a subscription backend whose marginal actual_usd is $0 (flat monthly fee,
     no per-call quota to burn). Only agy is flagged today; zai/kimi are subscriptions too but
     meter against a real quota (zai_quota_mult, promo windows) so they stay metered here."""
     return bool(cfg.get("backends", {}).get(backend, {}).get("flat_rate", False))
+
 
 def compute_cost(in_tok, out_tok, ran_model, fallback_tier, backend, cfg):
     """Return dict of actual / counterfactual / saving USD.
@@ -190,6 +200,7 @@ def compute_cost(in_tok, out_tok, ran_model, fallback_tier, backend, cfg):
         "metered_equiv_usd": round(metered, 6),
     }
 
+
 # ---------- chain resolution + time routing ----------
 
 def backend_base_url(spec):
@@ -208,6 +219,7 @@ def backend_base_url(spec):
             return override
     return spec.get("base_url") or ""
 
+
 def local_router_up(spec, timeout=0.15):
     """Cheap TCP connect, not an HTTP round trip. A router bound to loopback
     answers in microseconds or not at all, so this stays inside the 'fast check'
@@ -221,6 +233,7 @@ def local_router_up(spec, timeout=0.15):
             return True
     except Exception:
         return False
+
 
 def no_backends_configured(cfg):
     """Fast, no-network check: is there ANY usable backend at all? Used to short-circuit
@@ -245,12 +258,14 @@ def no_backends_configured(cfg):
             return False
     return True
 
+
 def resolve_task(cfg, task):
     tasks = cfg.get("tasks", {})
     if task not in tasks:
         sys.stderr.write(f"[agy-bridge] unknown task '{task}'. Known: {', '.join(tasks)}\n")
         sys.exit(2)
     return tasks[task]
+
 
 def chain_for_task(spec, cfg):
     """Explicit chain wins (back-compat); else resolve from the task's capability."""
@@ -264,16 +279,19 @@ def chain_for_task(spec, cfg):
     sys.stderr.write(f"[agy-bridge] task has no chain and capability '{cap}' is not a list\n")
     sys.exit(2)
 
+
 def normalize_entry(entry):
     if isinstance(entry, dict):
         return entry.get("backend", "agy"), entry["model"]
     return "agy", entry
+
 
 def in_peak(backend, hour, cfg):
     for lo, hi in cfg.get("peak_wib", {}).get(backend, []):
         if lo <= hour < hi:
             return True
     return False
+
 
 def zai_quota_mult(backend, hour, ts, cfg):
     """z.ai GLM quota multiplier: 3x in peak, else 1x (promo through promo_until) / 2x after."""
@@ -289,6 +307,7 @@ def zai_quota_mult(backend, hour, ts, cfg):
     if promo and date_str and date_str <= promo:
         return q.get("offpeak_mult", 1)
     return q.get("offpeak_mult_after_promo", 2)
+
 
 def apply_time_routing(chain, cfg, mode, hour):
     """Stable-sort so off-peak backends float to the front. Returns (chain_to_run, note)."""
@@ -310,6 +329,7 @@ def apply_time_routing(chain, cfg, mode, hour):
         return chain, note  # log only, apply nothing
     return reordered, note  # "on"
 
+
 # ---------- backends ----------
 
 def _token_files(spec):
@@ -319,6 +339,7 @@ def _token_files(spec):
     if not tf:
         return []
     return [tf if os.path.isabs(tf) else os.path.join(HERE, tf)]
+
 
 def load_token(cfg, backend):
     """Environment, then the workspace .env / secrets.env, then this skill's
@@ -334,6 +355,7 @@ def load_token(cfg, backend):
         return None
     return harness_secrets.load_secret(env, extra_files=_token_files(spec))
 
+
 def token_source(cfg, backend):
     """Which file supplied it, for --doctor / --setup."""
     spec = cfg.get("backends", {}).get(backend, {})
@@ -341,6 +363,7 @@ def token_source(cfg, backend):
     if not env:
         return None
     return harness_secrets.where_found(env, extra_files=_token_files(spec))
+
 
 def run_agy(model, prompt, timeout, known):
     """Returns (ok, text, reason, meta). agy has no usage field -> tokens estimated."""
@@ -373,6 +396,7 @@ def run_agy(model, prompt, timeout, known):
     meta["in_tok"] = max(1, len(prompt) // 4)   # estimate
     meta["out_tok"] = max(1, len(out) // 4)
     return True, out, "ok", meta
+
 
 def run_anthropic_compatible(backend, model, prompt, timeout, cfg):
     """Generic Anthropic-compatible caller (z.ai GLM, Moonshot/Kimi, ...).
@@ -425,6 +449,7 @@ def run_anthropic_compatible(backend, model, prompt, timeout, cfg):
     if not text:
         return False, f"{backend} empty content", "empty", meta
     return True, text, "ok", meta
+
 
 def run_openai_compatible(backend, model, prompt, timeout, cfg):
     """Generic OpenAI-compatible caller (local routers, vLLM, LM Studio, ...).
@@ -514,6 +539,7 @@ def run_openai_compatible(backend, model, prompt, timeout, cfg):
         return False, f"{backend} empty content", "empty", meta
     return True, text, "ok", meta
 
+
 def run_entry(backend, model, prompt, timeout, cfg, known):
     if backend == "agy":
         return run_agy(model, prompt, timeout, known)
@@ -524,12 +550,14 @@ def run_entry(backend, model, prompt, timeout, cfg, known):
         return run_openai_compatible(backend, model, prompt, timeout, cfg)
     return False, f"unknown backend '{backend}'", "error", {"latency_ms": 0, "in_tok": 0, "out_tok": 0, "tokens_estimated": True}
 
+
 # ---------- telemetry ----------
 
 def log_call(row):
     os.makedirs(DATA_DIR, exist_ok=True)
     with open(LOG_PATH, "a", encoding="utf-8") as fh:
         fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+
 
 def read_log():
     rows = []
@@ -543,6 +571,7 @@ def read_log():
                     except json.JSONDecodeError:
                         pass
     return rows
+
 
 def aggregate(rows, cfg):
     """Cost/usage summary from log rows (ok answers only carry tokens/cost).
@@ -592,6 +621,7 @@ def aggregate(rows, cfg):
     totals["saving_pct"] = round(100 * totals["saving_usd"] / totals["counterfactual_usd"], 1) if totals["counterfactual_usd"] else 0.0
     return {"totals": totals, "by_task": by_task, "by_model": by_model, "by_day": by_day, "by_backend": by_backend}
 
+
 def write_summary(cfg):
     summary = aggregate(read_log(), cfg)
     summary["subscriptions"] = {k: v for k, v in cfg.get("subscriptions", {}).items() if not k.startswith("_")}
@@ -601,6 +631,7 @@ def write_summary(cfg):
     with open(SUMMARY_PATH, "w", encoding="utf-8") as fh:
         json.dump(summary, fh, ensure_ascii=False, indent=2)
     return summary
+
 
 # ---------- reports ----------
 
@@ -631,6 +662,7 @@ def cmd_report(cfg):
         print(f"\nflat subscriptions (context, not per-call): {subs}  = ${total}/mo")
         print(f"net vs subscriptions this log: saved ${t['saving_usd']} - ${total}/mo fees")
     print(f"\nlog: {LOG_PATH}")
+
 
 def cmd_analyze(cfg):
     rows = read_log()
@@ -682,6 +714,7 @@ def cmd_analyze(cfg):
             print(f"  baseline median={int(base)}ms; suggested peak hours (>1.5x): {hot or 'none yet'}")
     print("\n(Once these stabilize, copy peak hours into peak_wib in models.json and set time_routing:'on'.)")
 
+
 # ---------- setup ----------
 
 def list_remote_models(name, spec, cfg, timeout=6):
@@ -702,6 +735,7 @@ def list_remote_models(name, spec, cfg, timeout=6):
         return [m.get("id") for m in (data.get("data") or []) if m.get("id")]
     except Exception as e:
         return f"error: {e}"
+
 
 def refresh_agy_models(cfg, write=False):
     """`agy models` is the only authority on what THIS account can run.
@@ -754,6 +788,7 @@ def refresh_agy_models(cfg, write=False):
         cfg["known_agy_models"] = found
     return found, None
 
+
 def ensure_known_models(cfg):
     """Populate known_agy_models on first real use.
 
@@ -770,6 +805,7 @@ def ensure_known_models(cfg):
     if found:
         print(f"[agy-bridge] learned {len(found)} agy model id(s) for this account "
               f"-> models.local.json", file=sys.stderr)
+
 
 def setup(cfg, write=False):
     """Say what is connected, and give the single command that fixes each gap.
@@ -848,6 +884,7 @@ def setup(cfg, write=False):
         print(f"  2. echo 'GEMINI_API_KEY=<key>' >> {harness_secrets.WORKSPACE_FILES[0]}\n")
     return 0
 
+
 # ---------- doctor ----------
 
 def doctor(cfg):
@@ -921,6 +958,7 @@ def doctor(cfg):
             print(f"             time-routing: {note}")
     log_rows = len(read_log())
     print(f"\ntelemetry log: {LOG_PATH}  ({log_rows} rows)")
+
 
 # ---------- main ----------
 
@@ -1041,6 +1079,7 @@ def main():
     print(json.dumps({"status": "fallback_to_claude", "task": args.task,
                       "claude_fallback": fallback_tier, "tried": tried}))
     sys.exit(3)
+
 
 if __name__ == "__main__":
     main()

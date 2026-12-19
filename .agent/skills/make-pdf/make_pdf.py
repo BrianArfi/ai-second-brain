@@ -2,13 +2,13 @@
 """
 make_pdf.py - markdown -> publication-quality PDF (WeasyPrint).
 
-For You lead magnets, one-pagers, and any polished document export.
+For lead magnets, one-pagers, and any polished document export.
 Adapted from gstack /make-pdf. Uses python-markdown + WeasyPrint (both already
 installed); no pandoc/LaTeX needed.
 
 Usage:
   python3 make_pdf.py --file doc.md --out doc.pdf [--title "Title"] \
-      [--accent "#1F6FEB"] [--css custom.css] [--footer "You"]
+      [--accent "#1F6FEB"] [--css custom.css] [--footer "Your Brand"]
 
 Notes:
 - Default style is a clean A4 document: readable serif body, sans headings,
@@ -29,6 +29,7 @@ try:
 except ImportError:
     print("ERROR: weasyprint not installed (pip install weasyprint)", file=sys.stderr)
     sys.exit(2)
+
 
 DEFAULT_CSS = """
 @page {{
@@ -66,6 +67,7 @@ hr {{ border: none; border-top: 1px solid #ddd; margin: 1.4em 0; }}
               color: {accent}; margin-bottom: 4px; }}
 """
 
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Markdown -> polished PDF via WeasyPrint")
     ap.add_argument("--file", required=True, help="input markdown file")
@@ -95,6 +97,7 @@ def main() -> int:
     size = os.path.getsize(args.out)
     print(f"OK - PDF written: {args.out} ({size} bytes)")
     return 0
+
 
 if __name__ == "__main__":
     sys.exit(main())

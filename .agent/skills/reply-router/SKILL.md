@@ -3,6 +3,10 @@ name: reply-router
 description: Auto reply drafts - turns new Slack messages that need the owner's reply into auto-drafted reply sessions via the ASB branching protocol. One session per CONVERSATION (Slack-thread style), not per message. The ASB app runs it on its own ticker: it reads the mention ledger, filters and debounces, then writes branch requests; each sub-session drafts the reply and waits for approval. Toggle with /autodraft. Plan - journal/plans/plan_auto_reply_drafts.md.
 ---
 
+If LOCAL.md exists in this folder, read it first: it holds this workspace's own names, paths and ids.
+
+Workspace values come from an optional `local.json` in this folder: `owner_name` (used in the draft brief instead of "the owner"), `request_mirrors` (other checkouts of this repo that should get each request), `people_dir` (folder of People pages named in the draft brief) and `draft_language` (how drafts are worded). Missing keys use generic defaults.
+
 # Reply Router (auto reply drafts)
 
 Every Slack CONVERSATION that needs the owner's reply becomes one session with a
@@ -62,7 +66,7 @@ which is what retires the chat in the app:
 2. **The ledger closes it** on the next run: once every message in the
    conversation is `answered` or `dismissed` in Slack, `reap` closes it.
 3. **The TTL closes it** after `conversation_ttl_hours` (24h) of silence.
-4. **the owner closes it in the app**, by marking the chat or its whole day group
+4. **The owner closes it in the app**, by marking the chat or its whole day group
    done in the rail. That is the one decision the router cannot see, so the app
    writes `.asb/branches/closed/<session-id>.json` and `reap` reads that
    directory and closes the matching conversation with reason `app`. Without
@@ -114,7 +118,7 @@ key): scope kinds, debounce, caps, quiet hours, `conversation_ttl_hours`,
 `muted_channels`.
 
 **A toggle reaches the routine only through git.** The config path is resolved
-from the script's own location, so secondaryping a switch in one checkout writes that
+from the script's own location, so flipping a switch in one checkout writes that
 checkout's file, while the routine runs on whichever machine has the app open. A
 toggle written and never pushed is applied here and invisible there. `on`, `off`
 and `status` print the resolved path, the machine, and a warning when the file is

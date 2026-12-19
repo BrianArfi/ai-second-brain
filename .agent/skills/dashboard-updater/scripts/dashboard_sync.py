@@ -7,7 +7,11 @@ import re
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
 DASHBOARD_PATH = os.path.join(BASE_DIR, 'Dashboard.md')
 GCAL_MANAGER = os.path.join(BASE_DIR, '.agent/skills/google-calendar-connector/gcal_manager.py')
-GDRIVE_MANAGER = os.path.join(BASE_DIR, '.agent/skills/work-drive-connector/gdrive_manager.py')
+# Workspace values come from env vars; the defaults are the generic ones (see LOCAL.md for the prose notes).
+DRIVE_CONNECTOR = os.environ.get('DASHBOARD_DRIVE_CONNECTOR', 'work-drive-connector')
+CAL_PROFILE = os.environ.get('DASHBOARD_CAL_PROFILE', 'work')
+SECTION_LABEL = os.environ.get('DASHBOARD_LABEL', 'WORK')
+GDRIVE_MANAGER = os.path.join(BASE_DIR, '.agent/skills', DRIVE_CONNECTOR, 'gdrive_manager.py')
 SLACK_CLIENT = os.path.join(BASE_DIR, '.agent/skills/slack-connector/scripts/slack_client.py')
 
 def run_cmd(cmd):
@@ -20,7 +24,7 @@ def run_cmd(cmd):
 
 def get_calendar():
     print("Fetching Calendar...")
-    return run_cmd(f"python3 {GCAL_MANAGER} sweep --profile work --output markdown")
+    return run_cmd(f"python3 {GCAL_MANAGER} sweep --profile {CAL_PROFILE} --output markdown")
 
 def sync():
     now = datetime.datetime.now().strftime("%b %d, %Y")
@@ -29,7 +33,7 @@ def sync():
     # 1. Fetch Calendar
     cal_focus = get_calendar()
     if not cal_focus:
-        cal_focus = "### [WORK] 📅 Calendar Focus\n\nNo events found or sync failed."
+        cal_focus = f"### [{SECTION_LABEL}] 📅 Calendar Focus\n\nNo events found or sync failed."
 
     # 2. Update Dashboard.md
     if os.path.exists(DASHBOARD_PATH):

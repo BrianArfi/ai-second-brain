@@ -36,12 +36,27 @@ from datetime import datetime, timezone
 warnings.filterwarnings("ignore")
 
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..', '..'))
+SKILL_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+
+
+def _setting(name, default):
+    """Workspace value: env var first, then `name` in local.json next to SKILL.md
+    (so unattended cron runs see it too), else the generic default."""
+    if os.environ.get(name):
+        return os.environ[name]
+    try:
+        with open(os.path.join(SKILL_DIR, 'local.json'), encoding='utf-8') as f:
+            value = json.load(f).get(name)
+        if value not in (None, ''):
+            return str(value)
+    except (OSError, ValueError, AttributeError):
+        pass
+    return default
 GMAIL_DIR = os.path.join(BASE_DIR, '.agent', 'skills', 'gmail-connector')
-DRIVE_DIR = os.path.join(BASE_DIR, '.agent', 'skills', 'work-drive-connector')
+DRIVE_DIR = os.path.join(BASE_DIR, '.agent', 'skills',
+                         _setting('ACCESS_WATCH_DRIVE_CONNECTOR', 'work-drive-connector'))
 LEDGER = os.path.join(BASE_DIR, 'journal', 'state', 'slack_mention_ledger.json')
 IGNORE = os.path.join(BASE_DIR, 'journal', 'state', 'access_watch_ignore.json')
-
-BRIAN_ID = '<SLACK_ID>'
 
 # An access ask, not a mention of the word "access". Deliberately narrow: a false
 # positive costs a line in the briefing, a false negative costs a blocked vendor
@@ -66,9 +81,11 @@ DOC_RE = re.compile(r"(?:document|spreadsheets|presentation|file|forms)/d/([A-Za
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 SKIP_SENDERS = ('noreply', 'no-reply', 'drive-shares', 'google.com')
 
+
 def is_access_request(text):
     """True when the message is somebody telling the owner they are locked out."""
     return bool(ACCESS_RE.search(text or ''))
+
 
 # --------------------------------------------------------------- Drive side --
 
@@ -81,6 +98,7 @@ def _ignored():
         return set(json.load(open(IGNORE, encoding='utf-8')).get('ignore', []))
     except Exception:
         return set()
+
 
 def _add_ignore(keys, reason):
     data = {'ignore': [], 'notes': {}}
@@ -100,6 +118,7 @@ def _add_ignore(keys, reason):
         json.dump(data, f, indent=1)
     os.replace(tmp, IGNORE)
 
+
 def _drive():
     sys.path.insert(0, DRIVE_DIR)
     cwd = os.getcwd()
@@ -111,6 +130,7 @@ def _drive():
     finally:
         os.chdir(cwd)
 
+
 def _gmail():
     sys.path.insert(0, GMAIL_DIR)
     cwd = os.getcwd()
@@ -121,6 +141,7 @@ def _gmail():
         return build('gmail', 'v1', credentials=gmail_manager.authenticate())
     finally:
         os.chdir(cwd)
+
 
 def _body_text(payload):
     out = []
@@ -136,9 +157,11 @@ def _body_text(payload):
         stack.extend(p.get('parts') or [])
     return '\n'.join(out)
 
+
 ON_BEHALF_RE = re.compile(
     r"for the following (?:people|person)\s*:(.*?)(?:Manage sharing|$)",
     re.I | re.S)
+
 
 def _beneficiaries(body, asker):
     """Who actually needs the access.
@@ -165,6 +188,7 @@ def _beneficiaries(body, asker):
         if out:
             return out
     return [(asker, None)]
+
 
 def drive_requests(days):
     """Share-request emails whose requester STILL has no permission on the file."""
@@ -195,6 +219,7 @@ def drive_requests(days):
                      fid, requester, asked_by, subject, full)
     pending.sort(key=lambda r: r['asked_at'])
     return pending
+
 
 def _collect(drive, perm_cache, seen, ignore, pending,
              fid, requester, asked_by, subject, full):
@@ -237,6 +262,7 @@ def _collect(drive, perm_cache, seen, ignore, pending,
                           f"grant --file {fid} --email {requester} --approved"),
         })
 
+
 def grant(file_id, email, role='commenter', message=None):
     drive = _drive()
     body = {'type': 'user', 'role': role, 'emailAddress': email}
@@ -244,6 +270,7 @@ def grant(file_id, email, role='commenter', message=None):
     if message:
         kw['emailMessage'] = message
     return drive.permissions().create(**kw).execute()
+
 
 # --------------------------------------------------------------- Slack side --
 
@@ -271,11 +298,13 @@ def slack_requests():
     out.sort(key=lambda r: r['asked_at'])
     return out
 
+
 def age(ts):
     d = (time.time() - ts) / 86400
     if d < 1:
         return f'{int(d * 24)}h'
     return f'{d:.0f}d'
+
 
 def cmd_report(args):
     slack = slack_requests()
@@ -313,10 +342,12 @@ def cmd_report(args):
             print(f"  `{r['item_id']}`")
     return 1
 
+
 def cmd_dismiss(args):
     key = args.file if not args.email else f'{args.file}::{args.email}'
     _add_ignore([key], args.reason or 'dismissed by hand')
     print(f'ignoring {key} — {args.reason or "dismissed by hand"}')
+
 
 def cmd_grant(args):
     if not args.approved:
@@ -324,6 +355,7 @@ def cmd_grant(args):
                  'once the owner has signed off on this specific grant.')
     r = grant(args.file, args.email, args.role, args.message)
     print(f"granted {args.role} to {args.email} on {args.file} (permission {r.get('id')})")
+
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
@@ -352,6 +384,7 @@ def main():
         cmd_dismiss(args)
     else:
         sys.exit(cmd_report(args) and 0)
+
 
 if __name__ == '__main__':
     main()

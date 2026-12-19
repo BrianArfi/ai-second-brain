@@ -30,6 +30,23 @@ import time
 from datetime import datetime, timezone, timedelta
 
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", ".."))
+
+
+def _local_config():
+    """This workspace's own values, from `local.json` next to SKILL.md (optional).
+
+    Keys: owner_name (written in the draft brief instead of "the owner"), request_mirrors (list of repo roots), people_dir (folder of People pages),
+    draft_language (how drafts are worded). A missing or broken file means all defaults."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "local.json")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+LOCAL_CONFIG = _local_config()
 CONFIG_PATH = os.path.join(BASE_DIR, "journal", "state", "automation_config.json")
 STATE_PATH = os.path.join(BASE_DIR, "journal", "state", "reply_router_state.json")
 LEDGER_PATH = os.path.join(BASE_DIR, "journal", "state", "slack_mention_ledger.json")
@@ -96,14 +113,9 @@ def router_lock(skip_if_busy=False, timeout=RUN_LOCK_TIMEOUT):
 # request written here never reaches a different checkout. The router runs on the WSL automation
 # host while the app is usually open on Windows, which left 33 branch requests unread from 14 to
 # 15 Sep 2026 and no drafts for the owner to open. So mirror every request into the other checkouts of
-# this repo that exist on this machine. Override or extend with REPLY_ROUTER_REQUEST_MIRRORS
-# (os.pathsep separated repo roots).
-SIBLING_CHECKOUTS = [
-    ".",
-    "/mnt/c/Users/you/.gemini/antigravity/scratch/product-second-brain",
-    ".",
-    "C:/Users/you/.gemini/antigravity/scratch/product-second-brain",
-]
+# this repo that exist on this machine. Name them in `request_mirrors` of local.json, or extend with
+# REPLY_ROUTER_REQUEST_MIRRORS (os.pathsep separated repo roots).
+SIBLING_CHECKOUTS = [p for p in LOCAL_CONFIG.get("request_mirrors", []) if isinstance(p, str) and p]
 
 def request_dirs():
     """Every .asb/branches/requests dir a request should land in, deduped, this checkout first.
@@ -217,7 +229,7 @@ def config_provenance():
     """Where this toggle landed, and whether the machine running the routine can see it.
 
     The config path is resolved from this script's own location, and the ASB
-    routine runs on whichever machine has the app open. So a toggle secondaryped in
+    routine runs on whichever machine has the app open. So a toggle flipped in
     one checkout only reaches the routine through git. Written and never pushed,
     it reads as applied here and stays invisible everywhere else, which is a
     switch that looks on while nothing runs. Print the path and the git state
@@ -392,7 +404,7 @@ def dispatched_counts(state, now):
 QUOTE_LIMIT = 6000
 
 def name_mentions(text):
-    """`<@<SLACK_ID>>` means nothing on the page. Show who it is.
+    """`<@USER_ID>` means nothing on the page. Show who it is.
 
     the owner reads the quoted original away from Slack, where nothing renders the id
     for him, so a thread of bare ids hides who was addressed and who was talked
@@ -473,10 +485,10 @@ Your session id is in the message that opened this session. Without this the cha
 python3 .agent/scripts/draft_context.py --permalink '<permalink>' --session <your session id>
 ```
 
-   It also prints the whole thread and the owner's last 3 messages in the channel: read both before drafting, and never contradict what he said there. `SKIP` (exit 10 or 12): the owner already answered by hand, or another session sent into this thread. Dismiss the mention (step 5) and close (step 6). No draft. `REACT` (exit 11): the message only confirms. Show the owner the original and one line, "react 👍, no text reply?", and wait for his yes. the owner dropped 41 drafts of these two kinds between 10 Aug and 27 Sep 2026.
+   It also prints the whole thread and the owner's last 3 messages in the channel: read both before drafting, and never contradict what he said there. `SKIP` (exit 10 or 12): the owner already answered by hand, or another session sent into this thread. Dismiss the mention (step 5) and close (step 6). No draft. `REACT` (exit 11): the message only confirms. Show the owner the original and one line, "react 👍, no text reply?", and wait for his yes. The owner dropped 41 drafts of these two kinds between 10 Aug and 27 Sep 2026.
 0b. Sort the request with `.agent/protocols/request_triage.md` before drafting. Kind 1 (raise or edit a ticket, update a ledger, internal doc work): do it now with no approval step, post at most the one-line acknowledgement the protocol allows in this thread, tell the owner in one line, then close (step 6). Kind 2: carry on with steps 1 to 4. Kind 3: do the unblocked part and ask the owner ONE question with a recommendation.
-1. Read the thread file above first: the router appends any newer message from this same conversation there instead of opening a second session. Then read thread context via the permalink (`slack_client.py --action history` or MCP Slack read tools) and the People page in `Clients/Work/People/`.
-2. Draft ONE reply covering every waiting message, following `.agent/protocols/slack_send.md`: the owner's voice, English for Work, no-ai-slop pass, ceiling 80 words. Save it as `journal/drafts/<name>_<YYYY-MM-DD>.md`, never `.txt`. Resolve handles with `.agent/scripts/slack_mentions.py check`, then `expand --file <draft> --in-place` so every mention reads `<@<SLACK_ID>|Alex Jay Doe>` and the owner can see who the message addresses.
+1. Read the thread file above first: the router appends any newer message from this same conversation there instead of opening a second session. Then read thread context via the permalink (`slack_client.py --action history` or MCP Slack read tools) and the People page in `{people_dir}`.
+2. Draft ONE reply covering every waiting message, following `.agent/protocols/slack_send.md`: the owner's voice, {draft_language}, no-ai-slop pass, ceiling 80 words. Save it as `journal/drafts/<name>_<YYYY-MM-DD>.md`, never `.txt`. Resolve handles with `.agent/scripts/slack_mentions.py check`, then `expand --file <draft> --in-place` so every mention reads `<@USER_ID|Alex Doe>` and the owner can see who the message addresses.
 3. Present it in the 3-part reply-draft format: (1) the original message(s) quoted with sender, time and permalink, (2) the draft as it would be sent, (3) plain-language pointers on what happened and what the owner has to do. Quote the original in full. A quote that ends mid-sentence came from an old truncated ledger record, so pull the real text with `slack_client.py --action history` before you draft, and never show the owner a cut original.
 4. WAIT for the owner's explicit approval ("kirim"). If more than 30 minutes passed since the draft was shown, run the step 0 check again first. Send only via `python3 .agent/skills/slack-connector/scripts/slack_client.py --action post --approved` (thread reply: `--thread-ts {thread_ts}`). NEVER send unapproved.
 5. If the owner says no reply is needed, dismiss the mention: `python3 .agent/skills/slack-tracker/scripts/mention_ledger.py dismiss` (see its --help for args).
@@ -495,7 +507,12 @@ python3 .agent/skills/reply-router/scripts/reply_router.py close --conv '{conv}'
         n=len(items),
         messages=messages,
         thread_ts=first.get("thread_ts") or first["ts"],
+        people_dir=LOCAL_CONFIG.get("people_dir") or "Clients/",
+        draft_language=LOCAL_CONFIG.get("draft_language") or "the language this client uses",
     )
+    owner_name = LOCAL_CONFIG.get("owner_name")
+    if isinstance(owner_name, str) and owner_name:
+        brief = brief.replace("the owner", owner_name).replace("The owner", owner_name)
     return {
         "title": title[:90],
         "objective": "Review and approve a drafted reply to {} in {}".format(author, where),

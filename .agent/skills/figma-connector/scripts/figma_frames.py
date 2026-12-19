@@ -6,10 +6,10 @@ Two modes:
     list    walk the document and print every frame, so you can map frames to flows
     export  render chosen node ids to PNG and download them
 
-    python3 figma_frames.py list --file HSmQTNkLKrVoPSuz2WCEyI
-    python3 figma_frames.py list --file HSmQTNkLKrVoPSuz2WCEyI --match order
-    python3 figma_frames.py export --file HSmQTNkLKrVoPSuz2WCEyI \
-        --nodes 123:456,123:789 --out Clients/Work/Seller\\ Portal/figma --scale 2
+    python3 figma_frames.py list --file <FILE_KEY>
+    python3 figma_frames.py list --file <FILE_KEY> --match order
+    python3 figma_frames.py export --file <FILE_KEY> \
+        --nodes 123:456,123:789 --out docs/figma --scale 2
 """
 import argparse
 import json
@@ -26,6 +26,7 @@ from figma_check import load_token  # noqa: E402
 # Node types that are worth rendering as a "screen".
 FRAME_TYPES = {"FRAME", "COMPONENT", "COMPONENT_SET", "SECTION"}
 
+
 def call(path, token):
     req = urllib.request.Request(
         "https://api.figma.com/v1" + path, headers={"X-Figma-Token": token}
@@ -34,6 +35,7 @@ def call(path, token):
         return 200, json.load(urllib.request.urlopen(req, timeout=120))
     except urllib.error.HTTPError as e:
         return e.code, e.read().decode()[:400]
+
 
 def walk(node, depth, path, out, max_depth):
     t = node.get("type")
@@ -52,6 +54,7 @@ def walk(node, depth, path, out, max_depth):
         return
     for c in node.get("children", []) or []:
         walk(c, depth + 1, path + [node.get("name", "")], out, max_depth)
+
 
 def cmd_list(args, token):
     code, data = call(f"/files/{args.file}?depth={args.depth}", token)
@@ -79,6 +82,7 @@ def cmd_list(args, token):
         shown += 1
     print(f"\n{shown} frames shown of {len(frames)} found (min width {args.min_width})")
     return 0
+
 
 def cmd_export(args, token):
     os.makedirs(args.out, exist_ok=True)
@@ -110,6 +114,7 @@ def cmd_export(args, token):
     print(f"\n{written}/{len(ids)} exported into {args.out}")
     return 0
 
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--token")
@@ -136,6 +141,7 @@ def main():
         print("No Figma token. Run figma_check.py for setup instructions.")
         return 2
     return args.func(args, token)
+
 
 if __name__ == "__main__":
     sys.exit(main())

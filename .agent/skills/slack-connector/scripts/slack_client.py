@@ -821,7 +821,7 @@ def post_message(token, channel_id, text, thread_ts=None, unfurl=False, allow_sp
     return True
 
 def _log_sent(channel, ts, text, thread_ts, permalink):
-    """Record a send in journal/state/sent_log.jsonl (Work workspace token path
+    """Record a send in journal/state/sent_log.jsonl (workspace token path
     only; the secondary workspace has its own client). Never breaks a send:
     sent_log.append swallows its own errors and so does this wrapper."""
     try:

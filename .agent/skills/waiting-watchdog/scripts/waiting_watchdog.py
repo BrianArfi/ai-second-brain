@@ -12,7 +12,7 @@ Design (per plan bangun-aja-semuanya-barengan-wiggly-noodle.md, Component 3):
     (today: `github-repo:<org>/<name>` exists, through `gh`) -> status=answered.
   notify: one Slack DM from the bot to the owner listing every record with
     notify=true that moved (answered by any path, including autoclose_check and
-    a manual close) since the last notify. Work Slack only, never Telegram.
+    a manual close) since the last notify. the work Slack only, never Telegram.
   moved [--hours N]: what closed or was answered in the last N hours, for the
     morning update's "Moved since yesterday" block.
 
@@ -53,6 +53,20 @@ STATE_PATH = os.path.join(BASE_DIR, 'journal', 'state', 'waiting_on.json')
 TOKEN_ENV = os.path.join(BASE_DIR, '.agent', 'skills', 'slack-connector', 'token.env')
 HEARTBEAT = os.path.join(BASE_DIR, '.agent', 'scripts', 'heartbeat.py')
 PEOPLE_PATH = os.path.join(BASE_DIR, 'journal', 'state', 'people.json')
+LOCAL_CONFIG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'local.json')
+
+
+def owner_slack_id():
+    """The owner's Slack member id: OWNER_SLACK_ID, else `owner_slack_id` in local.json
+    (this workspace's own value, optional), else ''."""
+    env = os.environ.get('OWNER_SLACK_ID')
+    if env:
+        return env
+    try:
+        with open(LOCAL_CONFIG_PATH, encoding='utf-8') as fh:
+            return str(json.load(fh).get('owner_slack_id') or '')
+    except (OSError, ValueError, AttributeError):
+        return ''
 
 # Every record carries a work-tree node (CLAUDE.md, "Every Ticket Belongs To A
 # Work-Tree Node"). This is separate from --initiative, which stays pointed at
@@ -198,7 +212,7 @@ def parse_permalink(permalink):
 def owner_slack_ids(owner_hint):
     """Slack U-ids for the owner name(s) on a record, from the person index.
 
-    `owner_hint` may name several people ("YourManager Alex Doe"). Returns an
+    `owner_hint` may name several people ("Teammate A, Teammate B"). Returns an
     empty set when nobody resolves."""
     state_dir = os.path.dirname(STATE_PATH)
     users = {}
@@ -225,7 +239,7 @@ def owner_replied_since(token, source, owner_hint, since_ts):
     """conversations.replies on the source thread: a message after since_ts from the
     record's owner. When the owner resolves to Slack ids, only their replies count
     (12 Oct 2026: Teammate's reply closed a record owned by Teammate). When nobody
-    resolves, any non-the owner reply counts, as before."""
+    resolves, any non-owner reply counts, as before."""
     parsed = parse_permalink(source.get('permalink', ''))
     if not parsed:
         return False, None
@@ -236,13 +250,13 @@ def owner_replied_since(token, source, owner_hint, since_ts):
     if not resp.get('ok'):
         return False, None
     msgs = resp.get('messages', [])
-    brian_id = os.environ.get('OWNER_SLACK_ID', '<SLACK_ID>')
+    owner_id = owner_slack_id()
     owner_ids = owner_slack_ids(owner_hint)
     for m in msgs:
         mts = float(m.get('ts', 0))
         if mts <= float(since_ts):
             continue
-        if m.get('user') == brian_id:
+        if owner_id and m.get('user') == owner_id:
             continue
         if owner_ids and m.get('user') not in owner_ids:
             continue
@@ -474,7 +488,9 @@ def cmd_notify(args):
     token = load_bot_token()
     if not token:
         sys.exit('FATAL: SLACK_BOT_TOKEN not found (env or slack-connector/token.env)')
-    owner = os.environ.get('OWNER_SLACK_ID', '<SLACK_ID>')
+    owner = owner_slack_id()
+    if not owner:
+        sys.exit('FATAL: owner Slack id not set (OWNER_SLACK_ID env or owner_slack_id in local.json)')
     data = urllib.parse.urlencode({'channel': owner, 'text': text, 'unfurl_links': 'false'}).encode()
     req = urllib.request.Request('https://slack.com/api/chat.postMessage', data=data,
                                  headers={'Authorization': f'Bearer {token}'})

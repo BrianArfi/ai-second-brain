@@ -3,9 +3,11 @@ name: google-ads-connector
 description: Reads Google Ads metrics for Search, Display, and YouTube. Not built yet: it is blocked on a developer token that needs approval. Read the credential checklist before starting.
 ---
 
-# google-ads-connector (You): credential checklist + spec
+If LOCAL.md exists in this folder, read it first: it holds this workspace's own names, paths and ids.
 
-Read Google Ads (Search/Display/YouTube) metrics for You. **Build priority #3** (most setup
+# google-ads-connector: credential checklist + spec
+
+Read Google Ads (Search/Display/YouTube) metrics for the owner's channel. **Build priority #3** (most setup
 friction: developer token needs approval). Status: **NOT built yet.**
 
 ## What the owner must obtain (one-time)

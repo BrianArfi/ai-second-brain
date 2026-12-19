@@ -3,13 +3,15 @@ name: slack-channel-manager
 description: Keeps a per-client whitelist of Slack channels so sweeps read the channels that matter and ignore the rest. Use when adding a client, onboarding a channel, or when a sweep is pulling noise.
 ---
 
+If LOCAL.md exists in this folder, read it first: it holds this workspace's own names, paths and ids.
+
 # Slack Channel Manager Skill
 
 ## Description
 This skill manages a curated whitelist of Slack channels per client (Work, Secondary, etc.) to ensure that Antigravity only monitors and retrieves updates from relevant channels. This prevents noise and ensures high-level project visibility.
 
 ## Components
-- `channels.json`: The source of truth for whitelisted channels.
+- `channels.json`: The source of truth for whitelisted channels. It is workspace data: the harness does not ship it, and the first `add` creates it.
 - `scripts/manage_channels.py`: Tool to add or remove channels from the whitelist.
 - `scripts/get_channel_updates.py`: Utility to fetch recent messages from all whitelisted channels for a specific client.
 

@@ -13,7 +13,7 @@ can diff "new since last run" and the monthly file keeps a durable record.
 Checks:
   1. Cron jobs of THIS repo (scoped by BASE_DIR string in the crontab line)
      vs heartbeat rows / log mtimes -> silent (>3x expected cadence),
-     recent fail rows, needs_reauth flags. Non-repo (You etc) crontab
+     recent fail rows, needs_reauth flags. Non-repo (other repos etc) crontab
      blocks are reported as "other, not touched" - never evaluated further.
   2. State-file staleness vs the expectation table (component 2/3/4/5 files
      may not exist yet if those builders haven't landed - skip gracefully).
@@ -44,6 +44,24 @@ import time
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
+
+SKILL_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+
+
+def _setting(name, default):
+    """Workspace value: env var first, then `name` in local.json next to SKILL.md
+    (so unattended cron runs see it too), else the generic default."""
+    if os.environ.get(name):
+        return os.environ[name]
+    try:
+        with open(os.path.join(SKILL_DIR, 'local.json'), encoding='utf-8') as f:
+            value = json.load(f).get(name)
+        if value not in (None, ''):
+            return str(value)
+    except (OSError, ValueError, AttributeError):
+        pass
+    return default
+
 
 WIB = timezone(timedelta(hours=7))
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..', '..'))
@@ -184,6 +202,7 @@ STALENESS_TABLE = [
      'max_age_hours': 6, 'ts_field': 'last_sweep_wib', 'ts_kind': 'iso'},
 ]
 
+
 # ------------------------------------------------------------------ state --
 
 def load_state():
@@ -192,6 +211,7 @@ def load_state():
             return json.load(f)
     return {'last_run': None, 'findings': [], 'runs': 0}
 
+
 def save_state(state):
     os.makedirs(os.path.dirname(STATE_PATH), exist_ok=True)
     tmp = STATE_PATH + '.tmp'
@@ -199,8 +219,10 @@ def save_state(state):
         json.dump(state, f, indent=1, ensure_ascii=False)
     os.replace(tmp, STATE_PATH)
 
+
 def now_wib():
     return datetime.now(WIB)
+
 
 # -------------------------------------------------------------- crontab ----
 
@@ -214,6 +236,7 @@ def read_crontab():
     lines = [l for l in out.stdout.splitlines() if l.strip() and not l.strip().startswith('#')]
     return lines, None
 
+
 def cron_line_schedule(line):
     """Best-effort split of a crontab line into (schedule_fields, command)."""
     parts = line.split(None, 5)
@@ -221,10 +244,11 @@ def cron_line_schedule(line):
         return None, line
     return parts[:5], parts[5]
 
+
 def classify_cron_lines(lines):
     """Split into (repo_lines, other_lines). repo = command mentions this
     repo's absolute path. Never touches/flags the content of other_lines
-    beyond counting them - they belong to other projects (You etc)."""
+    beyond counting them - they belong to other projects (other repos etc)."""
     repo_lines, other_lines = [], []
     for line in lines:
         if BASE_DIR in line:
@@ -232,6 +256,7 @@ def classify_cron_lines(lines):
         else:
             other_lines.append(line)
     return repo_lines, other_lines
+
 
 def check_cron(findings):
     if platform.system() == 'Darwin':
@@ -255,7 +280,7 @@ def check_cron(findings):
         findings.append({
             'kind': 'other_repo_cron_present', 'severity': 'info',
             'detail': f'{len(other_lines)} crontab line(s) belong to other projects '
-                      '(e.g. You repliz/goakal blocks) - existence noted, not modified.'})
+                      '(e.g. blocks of other repos) - existence noted, not modified.'})
 
     for line in repo_lines:
         sched, cmd = cron_line_schedule(line)
@@ -342,6 +367,7 @@ def check_cron(findings):
         result['registry_status'].append(status)
     return result
 
+
 # ---------------------------------------------------------------- heartbeat --
 
 def _read_heartbeat_rows():
@@ -359,11 +385,13 @@ def _read_heartbeat_rows():
                 continue
     return rows
 
+
 def _row_epoch(row):
     try:
         return datetime.fromisoformat(row['ts_wib']).timestamp()
     except Exception:
         return None
+
 
 def latest_heartbeat_ts(job):
     best = None
@@ -375,6 +403,7 @@ def latest_heartbeat_ts(job):
             best = e
     return best
 
+
 def load_job_acks():
     """journal/state/job_acks.json: {job: ack_epoch}. Fail rows at/before the
     ack are considered handled (the owner pressed Ack on the dashboard)."""
@@ -384,6 +413,7 @@ def load_job_acks():
             return {k: float(v) for k, v in json.load(f).items()}
     except Exception:
         return {}
+
 
 def heartbeat_fail_scan(job, lookback_days, ack_epoch=0.0):
     """Counts fail/needs_reauth rows in the window, EXCLUDING rows the owner has
@@ -406,6 +436,7 @@ def heartbeat_fail_scan(job, lookback_days, ack_epoch=0.0):
             reauths += 1
     return fails, fails_recent, reauths
 
+
 def write_heartbeat(status, summary, needs_reauth=False):
     if not os.path.exists(HEARTBEAT_PY):
         return
@@ -416,6 +447,7 @@ def write_heartbeat(status, summary, needs_reauth=False):
                        capture_output=True, text=True, timeout=15)
     except Exception:
         pass
+
 
 # -------------------------------------------------------------- staleness --
 
@@ -438,6 +470,7 @@ def _file_json_ts(path, ts_field, ts_kind):
     except Exception:
         return None
     return None
+
 
 def check_staleness(findings):
     results = []
@@ -471,6 +504,7 @@ def check_staleness(findings):
         results.append(entry)
     return results
 
+
 # ------------------------------------------------------------ unused skills --
 
 def _load_routines_blob():
@@ -487,6 +521,7 @@ def _load_routines_blob():
     except Exception:
         return ''
 
+
 def _is_cron_or_sop_driven(name):
     """A skill is exempt from the unused-skill check if it's (a) matched by
     a CRON_REGISTRY entry's `match` string, or (b) named in a
@@ -499,6 +534,7 @@ def _is_cron_or_sop_driven(name):
         return True
     blob = _load_routines_blob()
     return name_l in blob or name_us in blob
+
 
 def check_unused_skills(findings):
     if not os.path.isdir(SKILLS_DIR):
@@ -538,6 +574,7 @@ def check_unused_skills(findings):
                                         f'{UNUSED_SKILL_DAYS}d.'})
     return results
 
+
 # ------------------------------------------------------------- auth probes --
 
 def _load_env_file(path):
@@ -551,6 +588,7 @@ def _load_env_file(path):
         k, v = line.split('=', 1)
         env[k.strip()] = v.strip().strip('"').strip("'")
     return env
+
 
 def _slack_probe(token_env_path):
     env = _load_env_file(token_env_path)
@@ -566,6 +604,7 @@ def _slack_probe(token_env_path):
     except Exception as e:
         return 'fail', str(e)
 
+
 def _fathom_probe():
     script = os.path.join(SKILLS_DIR, 'fathom-connector', 'scripts', 'fathom_client.py')
     if not os.path.exists(script):
@@ -578,6 +617,7 @@ def _fathom_probe():
         return 'needs_reauth', (out.stderr or out.stdout)[:200]
     except Exception as e:
         return 'fail', str(e)
+
 
 def _jira_probe(token_env_path):
     env = _load_env_file(token_env_path)
@@ -595,12 +635,13 @@ def _jira_probe(token_env_path):
     except Exception as e:
         return 'fail', str(e)
 
+
 def _gcal_probe():
     script = os.path.join(SKILLS_DIR, 'google-calendar-connector', 'gcal_manager.py')
     if not os.path.exists(script):
         return 'skip', 'gcal_manager.py not found'
     try:
-        out = subprocess.run([sys.executable, script, 'list', '--profile', 'work', '--json',
+        out = subprocess.run([sys.executable, script, 'list', '--profile', _setting('HARNESS_HEALTH_GCAL_PROFILE', 'work'), '--json',
                               '--days-back', '0', '--days-forward', '0'],
                              capture_output=True, text=True, timeout=30)
         if out.returncode == 0:
@@ -609,11 +650,13 @@ def _gcal_probe():
     except Exception as e:
         return 'fail', str(e)
 
+
 def _metabase_probe():
     script = os.path.join(SKILLS_DIR, 'metabase-connector', 'scripts', 'metabase.js')
     if not os.path.exists(script):
         return 'skip', 'no metabase.js / no session token file found'
     return 'skip', 'metabase session token is manual OAuth-cookie; not probed automatically'
+
 
 def run_full_probes(findings):
     results = {}
@@ -640,6 +683,7 @@ def run_full_probes(findings):
                               'detail': detail})
         time.sleep(API_PAUSE)
     return results
+
 
 # -------------------------------------------------------------------- run --
 
@@ -680,6 +724,7 @@ def cmd_run(args):
                      needs_reauth=any(f['kind'] == 'auth_needs_reauth' for f in findings))
     print(f'harness_health run done in {time.time()-t0:.0f}s: {summary}')
 
+
 def append_monthly_report(findings, cron_result, staleness_result, unused_result,
                            probe_result, full):
     os.makedirs(REPORT_DIR, exist_ok=True)
@@ -704,6 +749,7 @@ def append_monthly_report(findings, cron_result, staleness_result, unused_result
     lines.append('')
     with open(month_path, 'a', encoding='utf-8') as f:
         f.write('\n'.join(lines) + '\n')
+
 
 # ------------------------------------------------------------------ report --
 
@@ -740,6 +786,7 @@ def cmd_report(args):
             job = f.get('job', '')
             print(f'- [{f["kind"]}]{" " + job if job else ""}: {f["detail"]}')
 
+
 # -------------------------------------------------------------------- main --
 
 def main():
@@ -757,6 +804,7 @@ def main():
         if not hasattr(args, 'full'):
             args.full = False
         cmd_run(args)
+
 
 if __name__ == '__main__':
     main()

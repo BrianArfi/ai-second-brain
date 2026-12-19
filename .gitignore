@@ -90,3 +90,6 @@ dashboard/logs/
 # Rust build output if someone builds a tool outside the shared target dir.
 tools/harness-tools/target/
 config/jira_projects.json
+.agent/skills/*/local.json
+.agent/skills/slack-channel-manager/channels.json
+.agent/skills/token-tracker/token_usage_report.log

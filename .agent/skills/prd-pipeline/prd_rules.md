@@ -21,7 +21,7 @@
 | 8 | Fill it in at each product review: problem, solution, launch, impact. | The header table carries `Stage: Problem / Solution / Launch / Impact`. Each review moves it one stage. |
 | 9 | Order sections from least likely to change to most. [Linear] | Template order: problem, metric, non-goals, users, then solution, specs, stories, rollout. Stable on top. |
 | 10 | Match the detail to the risk. A 2-day fix isn't a 2-month project. | Pick a tier first (table below). Tier S skips the full pipeline. |
-| 11 | Stay on one page until the problem is agreed. Then grow it. [Adam Thomas] | Problem gate: show the owner the Problem page alone. Grow the PRD only after he agrees it. |
+| 11 | Stay on one page until the problem is agreed. Then grow it. [Adam Thomas] | Problem gate: show the owner the Problem page alone. Grow the PRD only after the owner agrees it. |
 
 ## Make decisions stick
 

@@ -3,6 +3,8 @@ name: Metabase Connector
 description: A skill to interact with the Metabase API, allowing you to fetch dashboard details, query questions (cards), and run raw SQL queries directly from the chat.
 ---
 
+If LOCAL.md exists in this folder, read it first: it holds this workspace's own names, paths and ids.
+
 # Metabase Connector Skill
 
 This skill allows the agent to interact with a Metabase instance using either Email/Password credentials or a Google OAuth Session Token.

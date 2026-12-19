@@ -3,6 +3,8 @@ name: gdoc-comment
 description: Post anchored comments on a native Google Doc by driving the real editor with Playwright. Use when a comment must attach to specific text and survive, because Drive API comments always orphan as "Original content deleted". Also verifies each posted comment carries a real kix anchor.
 ---
 
+If LOCAL.md exists in this folder, read it first: it holds this workspace's own names, paths and ids.
+
 # gdoc-comment
 
 Creates **anchored** comments on a Google Doc.
@@ -25,9 +27,11 @@ per account and the session persists.
 python3 .agent/skills/gdoc-comment/gdoc_comment.py login --account work
 ```
 
-This opens a real window (WSLg on WSL). Accounts today: `work`, `personal`. It
+This opens a real window (WSLg on WSL). Accounts: `work` and `personal`. It
 reads the matching Drive token from `work-drive-connector` or
-`personal-drive-connector` for the read-back check.
+`personal-drive-connector` for the read-back check. If the workspace names its
+work connector differently (the one other `*-drive-connector` that is not personal
+or secondary), `work` resolves to that folder, and the default account is its name.
 
 ## Posting comments
 

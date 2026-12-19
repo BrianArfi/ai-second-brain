@@ -3,6 +3,8 @@ name: access-watch
 description: Finds every request for access that is waiting on the owner, from both places they arrive, and verifies each one against the live permission state before reporting it.
 ---
 
+If LOCAL.md exists in this folder, read it first: it holds this workspace's own names, paths and ids.
+
 # access-watch
 
 Finds every request for access that is waiting on the owner, from both places they arrive, and verifies each one against the live permission state before reporting it.
@@ -22,6 +24,10 @@ On 1 September 2026 the owner found Slack threads asking him for access that no 
 - **Slack side.** Reads open items in `journal/state/slack_mention_ledger.json` and keeps the ones that match `is_access_request()`, the shared detector for the phrases people actually use when locked out (English and Indonesian).
 
 `is_access_request` lives here and `mention_ledger.py` imports it, so there is one definition. Items it matches are marked `access_request: true` and forced to `priority`, and the Slack report prints them in their own 🔑 block above everything else.
+
+## Settings
+
+- `ACCESS_WATCH_DRIVE_CONNECTOR` (default `work-drive-connector`): folder name of the Drive connector skill used for the permission check. Set it as an env var, or as `ACCESS_WATCH_DRIVE_CONNECTOR` in `local.json` next to this file (read on every run, so cron sees it).
 
 ## Commands
 
@@ -46,4 +52,4 @@ The Drive pass costs one Gmail call per share-request mail plus one Drive call p
 
 ## What it cannot fix
 
-A doc inside a **shared drive with `domainUsersOnly`** cannot be shared with anyone outside Work, whatever the owner does. The API returns `teamDriveDomainUsersOnlyRestriction`. The report marks those, because the action is not "grant it", it is "ask the drive's organizer to move the doc or ask an admin to lift the restriction". This is what blocked ExampleVendor on `PRD: Seller Portal — Operations & Usability Improvements` on 1 Sep 2026.
+A doc inside a **shared drive with `domainUsersOnly`** cannot be shared with anyone outside the company, whatever the owner does. The API returns `teamDriveDomainUsersOnlyRestriction`. The report marks those, because the action is not "grant it", it is "ask the drive's organizer to move the doc or ask an admin to lift the restriction". This is what blocked a vendor team on a PRD on 1 Sep 2026.

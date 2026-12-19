@@ -51,6 +51,7 @@ AUTH_ERROR_RE = re.compile(
     r'fetch failed|econnrefused|enotfound',
     re.IGNORECASE)
 
+
 # ------------------------------------------------------------------- state --
 
 def load_state():
@@ -59,6 +60,7 @@ def load_state():
             return json.load(f)
     return {'features': {}, 'last_check': None, 'needs_reauth': False}
 
+
 def save_state(state):
     os.makedirs(os.path.dirname(STATE_PATH), exist_ok=True)
     tmp = STATE_PATH + '.tmp'
@@ -66,12 +68,15 @@ def save_state(state):
         json.dump(state, f, indent=1, ensure_ascii=False)
     os.replace(tmp, STATE_PATH)
 
+
 def now_wib_iso():
     return datetime.now(WIB).isoformat(timespec='seconds')
+
 
 def slugify(text):
     s = re.sub(r'[^a-z0-9]+', '-', text.lower()).strip('-')
     return re.sub(r'-+', '-', s)
+
 
 # --------------------------------------------------------------- fetchers --
 
@@ -85,6 +90,7 @@ def run_cmd(cmd, timeout=SUBPROC_TIMEOUT):
     except Exception as e:
         return 1, '', str(e)
 
+
 def _clean_note(text):
     """Strip Node's noisy MODULE_TYPELESS_PACKAGE_JSON warning boilerplate so
     last_note surfaces the actual error line instead of the warning."""
@@ -97,6 +103,7 @@ def _clean_note(text):
              and '--trace-warnings' not in l]
     return '\n'.join(lines).strip() or text
 
+
 def _is_auth_error(rc, out, err):
     blob = f'{out}\n{err}'
     if rc != 0 and AUTH_ERROR_RE.search(blob):
@@ -104,6 +111,7 @@ def _is_auth_error(rc, out, err):
     if AUTH_ERROR_RE.search(blob):
         return True
     return False
+
 
 def _extract_json(text):
     """Best-effort: find the first {...} or [...] block and json.loads it."""
@@ -121,6 +129,7 @@ def _extract_json(text):
         except Exception:
             return None
     return None
+
 
 def _sum_numeric_leaves(obj, cap=100000):
     """Fallback aggregator: sum every numeric leaf in a nested dict/list. Used
@@ -147,6 +156,7 @@ def _sum_numeric_leaves(obj, cap=100000):
 
     walk(obj)
     return total if seen else None
+
 
 def fetch_mixpanel(source):
     """source: {mode: query-events|query-funnel|retention, ...params, lookback_days}
@@ -204,6 +214,7 @@ def fetch_mixpanel(source):
         return None, 'no_data', 'no numeric value found in response'
     return value, 'ok', None
 
+
 def fetch_metabase(source):
     """source: {db_id, sql}. Returns (value, status, note)."""
     db_id = source.get('db_id')
@@ -241,6 +252,7 @@ def fetch_metabase(source):
         return None, 'no_data', 'no numeric value found in response'
     return value, 'ok', None
 
+
 def evaluate_direction(value, target, direction):
     if value is None or target is None:
         return 'no_data'
@@ -254,6 +266,7 @@ def evaluate_direction(value, target, direction):
     if direction == 'below':
         return 'on_track' if value <= target else 'off_track'
     return 'no_data'
+
 
 # ---------------------------------------------------------------- commands --
 
@@ -276,6 +289,7 @@ def cmd_add_feature(args):
     }
     save_state(state)
     print(f'added feature: {fid}')
+
 
 def cmd_add_metric(args):
     state = load_state()
@@ -312,6 +326,7 @@ def cmd_add_metric(args):
     feat['updated_at'] = now_wib_iso()
     save_state(state)
     print(f'added metric "{args.name}" to {args.feature}')
+
 
 def cmd_check(args):
     state = load_state()
@@ -372,9 +387,11 @@ def cmd_check(args):
     run_cmd(hb_cmd, timeout=15)
     print(f'check done: {summary}' + (' (needs_reauth: some metrics)' if any_reauth else ''))
 
+
 STATUS_ICON = {
     'on_track': '✅', 'off_track': '🔴', 'no_data': '⚪', 'needs_reauth': '⚠️',
 }
+
 
 def cmd_report(args):
     state = load_state()
@@ -414,6 +431,7 @@ def cmd_report(args):
                 print(f'      ↳ {m["last_note"][:160]}')
         print()
 
+
 def cmd_close_feature(args):
     state = load_state()
     feat = state['features'].get(args.feature)
@@ -424,6 +442,7 @@ def cmd_close_feature(args):
     feat['updated_at'] = now_wib_iso()
     save_state(state)
     print(f'closed feature: {args.feature}')
+
 
 # -------------------------------------------------------------------- main --
 
@@ -476,6 +495,7 @@ def main():
         p.print_help()
         sys.exit(1)
     fn(args)
+
 
 if __name__ == '__main__':
     main()

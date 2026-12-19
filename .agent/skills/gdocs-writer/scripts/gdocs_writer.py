@@ -14,7 +14,22 @@ import os, sys, re, argparse, tempfile
 
 SKILL_DIR        = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT        = os.path.abspath(os.path.join(SKILL_DIR, '..', '..', '..', '..'))
-DEFAULT_CRED_DIR = os.path.join(SKILL_DIR, '..', '..', 'work-drive-connector')
+SKILLS_DIR       = os.path.join(REPO_ROOT, '.agent', 'skills')
+
+
+def _primary_account():
+    """'work' if work-drive-connector exists, else the one other *-drive-connector that is not
+    personal or secondary (a workspace names its own), else 'work'."""
+    if os.path.isdir(os.path.join(SKILLS_DIR, 'work-drive-connector')):
+        return 'work'
+    others = sorted(d[:-len('-drive-connector')] for d in os.listdir(SKILLS_DIR)
+                    if d.endswith('-drive-connector')
+                    and d[:-len('-drive-connector')] not in ('work', 'personal', 'google', 'secondary'))
+    return others[0] if len(others) == 1 else 'work'
+
+
+PRIMARY_ACCOUNT  = _primary_account()
+DEFAULT_CRED_DIR = os.path.join(SKILLS_DIR, PRIMARY_ACCOUNT + '-drive-connector')
 SCOPES           = ['https://www.googleapis.com/auth/drive']
 
 sys.path.insert(0, os.path.join(REPO_ROOT, '.agent', 'scripts'))
@@ -35,6 +50,7 @@ def authenticate(cred_dir=None):
             sys.exit(1)
     return creds
 
+
 # ─── Text sanitiser ───────────────────────────────────────────────────────────
 def sanitise(text, edges=True):
     """Remove em-dashes and double-dashes, replace with comma+space.
@@ -54,10 +70,12 @@ def sanitise(text, edges=True):
         text = re.sub(r'^,\s*', '', text)
     return text
 
+
 # ─── Inline formatter (bold, italic) ──────────────────────────────────────────
 def sanitise_frag(text):
     """sanitise() for a fragment of a line: keeps a leading comma."""
     return sanitise(text, edges=False)
+
 
 def _add_hyperlink(para, url, text):
     """Insert a real clickable hyperlink run, blue and underlined.
@@ -65,7 +83,7 @@ def _add_hyperlink(para, url, text):
     python-docx has no hyperlink API, so the w:hyperlink element is built by
     hand against an external relationship. Without this, add_formatted_run
     wrote "[label](https://...)" as literal characters, which is how the
-    Digital Seller Portal PRD reached Drive with every link unclickable.
+    seller-portal PRD reached Drive with every link unclickable.
     Added 8 Sep 2026.
     """
     from docx.oxml.shared import OxmlElement, qn
@@ -93,6 +111,7 @@ def _add_hyperlink(para, url, text):
     link.append(run)
     para._p.append(link)
 
+
 # [label](url) | `code` | **bold** | *italic* | plain
 INLINE_RE = re.compile(
     r'\[([^\]]+)\]\(([^)\s]+)\)'      # 1 label, 2 url
@@ -100,6 +119,7 @@ INLINE_RE = re.compile(
     r'|\*\*([^*]+)\*\*'                 # 4 bold
     r'|\*([^*]+)\*'                      # 5 italic
 )
+
 
 def add_formatted_run(para, text):
     """Parse links, `code`, **bold**, *italic* and plain text into docx runs."""
@@ -128,6 +148,7 @@ def add_formatted_run(para, text):
     if pos < len(text):
         para.add_run(sanitise_frag(text[pos:]))
 
+
 # ─── Table parser ─────────────────────────────────────────────────────────────
 def is_table_row(line):
     return line.strip().startswith('|') and line.strip().endswith('|')
@@ -139,6 +160,7 @@ def parse_table_row(line):
     cells = line.strip().strip('|').split('|')
     return [c.strip() for c in cells]
 
+
 # ─── Markdown → docx ──────────────────────────────────────────────────────────
 # ─── Publish-time link hygiene ────────────────────────────────────────────────
 LOCAL_HOST_RE = re.compile(
@@ -148,22 +170,24 @@ BARE_LOCAL_HOST_RE = re.compile(
     r'<?(?:https?://(?:localhost|127\.0\.0\.1)(?::\d+)?|file://)[^\s)>\]]*>?'
 )
 
+
 def strip_local_only_links(md):
     """Drop links that only resolve on the owner's machine, keep their text.
 
     Ledger ids are written as [`WAIT-0274`](http://localhost:3737/#find/WAIT-0274)
     so the owner can open the record's card. That URL is dead for every other reader,
     and CLAUDE.md is explicit that dashboard links do not travel to anything
-    leaving the machine. A published Google Doc read by Work colleagues is
+    leaving the machine. A published Google Doc read by colleagues is
     exactly that case, so the link comes off here rather than out of the source
     file, which the owner still reads locally.
 
-    Added 8 Sep 2026, after the Digital Seller Portal PRD went to Drive carrying
+    Added 8 Sep 2026, after the seller-portal PRD went to Drive carrying
     26 localhost links.
     """
     md = LOCAL_HOST_RE.sub(lambda m: m.group(1), md)
     md = BARE_LOCAL_HOST_RE.sub('', md)
     return md
+
 
 def _new_list_num(doc, kind):
     """Create a fresh numbering instance so every list block restarts at 1.
@@ -211,16 +235,20 @@ def _new_list_num(doc, kind):
     numbering.append(num)
     return nid
 
+
 def _set_list_level(para, nid, ilvl):
     numPr = para._p.get_or_add_pPr().get_or_add_numPr()
     numPr.get_or_add_ilvl().val = ilvl
     numPr.get_or_add_numId().val = nid
 
+
 _LIST_ITEM = re.compile(r'^(\s*)(\d+\.|[a-z]\.|[-*])\s+')
+
 
 def _list_level(line):
     indent = len(line) - len(line.lstrip(' '))
     return 0 if indent < 2 else (1 if indent < 5 else 2)
+
 
 def md_to_docx(md_path, title=None):
     from docx import Document
@@ -442,6 +470,7 @@ def md_to_docx(md_path, title=None):
     doc.save(out_path)
     return out_path
 
+
 # ─── Drive upload / update ────────────────────────────────────────────────────
 def _format_pass(file_id, cred_dir, label):
     """Pageless plus content-aware column widths, on the Doc this writer just made.
@@ -451,10 +480,10 @@ def _format_pass(file_id, cred_dir, label):
     """
     if os.environ.get('GDOC_FORMAT_PASS_DISABLE') == '1':
         return
-    account = 'work'
-    for name in ('personal-drive-connector', 'secondary-drive-connector'):
+    account = PRIMARY_ACCOUNT
+    for name in ('personal-drive-connector', 'google-drive-connector', 'secondary-drive-connector'):
         if cred_dir and name in str(cred_dir):
-            account = 'personal' if name.startswith('google') else 'secondary'
+            account = 'secondary' if name.startswith('secondary') else 'personal'
     try:
         repo = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..', '..'))
         sys.path.insert(0, os.path.join(repo, '.agent', 'skills', 'gdocs-create'))
@@ -462,6 +491,7 @@ def _format_pass(file_id, cred_dir, label):
         auto_format(file_id, account, label=label)
     except Exception as e:
         print(f"[format_pass] skipped ({type(e).__name__}: {e})")
+
 
 def drive_upload(docx_path, title, share=False, cred_dir=None, parent_id=None):
     from googleapiclient.discovery import build
@@ -487,20 +517,21 @@ def drive_upload(docx_path, title, share=False, cred_dir=None, parent_id=None):
     # Sharing: domain by default, public only when explicitly asked.
     # Until 8 Sep 2026 this block published every upload to anyone-with-link
     # unconditionally, which is the landmine apply_visibility exists to close
-    # (CLAUDE.md, Google Workspace). The Digital Seller Portal PRD was found
+    # (CLAUDE.md, Google Workspace). A seller-portal PRD was found
     # publicly commentable because of it. `share` now means "publish", not
     # "share at all", and it defaults to False at the CLI.
     apply_visibility(service, file_id, 'public' if share else 'domain')
 
     return file_id, link
 
+
 def assert_doc_not_ahead(service, file_id, md_path):
     """Refuse a whole-file overwrite when the Doc changed after the local mirror.
 
     `update` replaces the entire document. If somebody edited the Doc since the
     mirror was last written, that edit is destroyed with no warning. On 4 Sep
-    2026 this silently deleted the owner's own additions to the Digital Seller
-    Portal PRD; they were only recoverable because Drive kept revision 188.
+    2026 this silently deleted the owner's own additions to a seller-portal
+    PRD; they were only recoverable because Drive kept revision 188.
     The version guard does not catch it: that reads the revision table, not the
     body, so a Doc edited without bumping its version looks untouched.
 
@@ -532,6 +563,7 @@ def assert_doc_not_ahead(service, file_id, md_path):
         "  re-run. Recover a lost edit from Drive revision history.\n\n"
         "  Override once the Doc has been read: GDOCS_ALLOW_STALE_OVERWRITE=1\n")
 
+
 def drive_update(file_id, docx_path, cred_dir=None, md_path=None):
     from googleapiclient.discovery import build
     from googleapiclient.http import MediaFileUpload
@@ -555,6 +587,7 @@ def drive_update(file_id, docx_path, cred_dir=None, md_path=None):
 
     return updated_id, file.get('webViewLink')
 
+
 # ─── CLI ──────────────────────────────────────────────────────────────────────
 def main():
     parser = argparse.ArgumentParser(description='Google Docs Writer: md → docx → Google Drive')
@@ -563,9 +596,9 @@ def main():
     up = sub.add_parser('upload', help='Upload new Google Doc')
     up.add_argument('--file',      required=True, help='Path to .md file')
     up.add_argument('--title',     help='Document title (default: filename)')
-    up.add_argument('--share',     action='store_true', help='Publish to anyone with the link. Default is the Work domain only')
+    up.add_argument('--share',     action='store_true', help='Publish to anyone with the link. Default is the work domain only')
     up.add_argument('--no-share',  action='store_true', help='Deprecated, kept so old callers do not break. Domain-only is now the default')
-    up.add_argument('--cred-dir',  help='Path to folder containing token.json (default: work-drive-connector)')
+    up.add_argument('--cred-dir',  help='Path to folder containing token.json (default: the work connector, work-drive-connector)')
     up.add_argument('--parent-id', help='Google Drive folder ID to upload into')
 
     ud = sub.add_parser('update', help='Update existing Google Doc')
@@ -609,6 +642,7 @@ def main():
         print(f"Link: {link}")
 
     os.unlink(docx_path)
+
 
 if __name__ == '__main__':
     main()

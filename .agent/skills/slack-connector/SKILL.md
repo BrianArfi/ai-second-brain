@@ -3,6 +3,8 @@ name: Slack Connector
 description: A skill to interact with Slack, allowing listing channels and reading message history.
 ---
 
+If LOCAL.md exists in this folder, read it first: it holds this workspace's own names, paths and ids.
+
 # Slack Connector Skill
 
 This skill allows the agent to interact with a Slack workspace using a Bot Token.

@@ -5,6 +5,7 @@ Downloads CVs from Google Drive (PDF) and extracts text using pypdf.
 Supports local file parsing too.
 """
 
+import json
 import os
 import sys
 import argparse
@@ -16,17 +17,41 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, '..', '..', '..', '..'))
 SCRATCH_DIR = os.path.join(REPO_ROOT, 'scratch')
 
+SKILL_DIR = os.path.abspath(os.path.join(SCRIPT_DIR, '..'))
+
+# Drive connector folders per account name. Any other name maps to <name>-drive-connector.
+ACCOUNT_FOLDERS = {
+    'work': ['work-drive-connector'],
+    'google': ['personal-drive-connector', 'google-drive-connector'],
+    'personal': ['personal-drive-connector', 'google-drive-connector'],
+}
+
+def local_value(key):
+    """Read `key` from this skill's local.json, if it exists."""
+    try:
+        with open(os.path.join(SKILL_DIR, 'local.json'), encoding='utf-8') as f:
+            value = json.load(f).get(key)
+        return str(value) if value else None
+    except (OSError, ValueError, AttributeError):
+        return None
+
+# Default Drive account: env var, else INTERVIEW_DRIVE_ACCOUNT in local.json, else 'work'.
+DEFAULT_ACCOUNT = os.environ.get('INTERVIEW_DRIVE_ACCOUNT') or local_value('INTERVIEW_DRIVE_ACCOUNT') or 'work'
+
+def find_token_path(account):
+    folders = ACCOUNT_FOLDERS.get(account, []) + [f'{account}-drive-connector']
+    paths = [os.path.join(REPO_ROOT, '.agent', 'skills', d, 'token.json') for d in folders]
+    for p in paths:
+        if os.path.exists(p):
+            return p
+    return paths[0]
+
 def load_credentials(account):
     """Dynamically load credentials from drive connector skill."""
     from google.oauth2.credentials import Credentials
     from google.auth.transport.requests import Request
     
-    connector_dir = os.path.join(REPO_ROOT, '.agent', 'skills', f'{account}-drive-connector')
-    # Fallback paths
-    if account == 'work':
-        token_path = os.path.join(REPO_ROOT, '.agent', 'skills', 'work-drive-connector', 'token.json')
-    else:
-        token_path = os.path.join(REPO_ROOT, '.agent', 'skills', 'personal-drive-connector', 'token.json')
+    token_path = find_token_path(account)
         
     if not os.path.exists(token_path):
         print(f"Error: Token file not found at {token_path}", file=sys.stderr)
@@ -85,7 +110,7 @@ def main():
     parser = argparse.ArgumentParser(description="Interview Assistant CV Parser")
     parser.add_argument("--file", help="Path to local PDF/TXT file")
     parser.add_argument("--drive-id", help="Google Drive file ID")
-    parser.add_argument("--account", default="work", choices=["work", "google"], help="Drive account (work or google/personal)")
+    parser.add_argument("--account", default=DEFAULT_ACCOUNT, help="Drive account: work, google/personal, or any <name> that has a <name>-drive-connector skill")
     
     args = parser.parse_args()
     os.makedirs(SCRATCH_DIR, exist_ok=True)

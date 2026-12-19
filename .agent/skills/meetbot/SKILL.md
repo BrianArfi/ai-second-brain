@@ -3,6 +3,8 @@ name: meetbot
 description: The Rust meeting-recorder that replaced the Vexa Docker stack - how to run it, send bots, check health, roll back, and the landmines that cost hours to find. Use whenever a meeting was not recorded, the bot misbehaved in a call, or the recorder needs restarting/rolling back.
 ---
 
+If LOCAL.md exists in this folder, read it first: it holds this workspace's own names, paths and ids.
+
 ## Where the code lives
 
 Source is tracked in the repo at `meetbot/`. The live deployment at `~/tools/meetbot`
@@ -12,7 +14,7 @@ of truth and no drift. Only the runtime lives in the deployment dir and stays ou
 the admin token), `target/`. `meetbot/config.example.toml` is the scrubbed template.
 
 Note: these paths are WSL-host-specific. `~/tools/meetbot` and
-`.` do not exist on macOS; meetbot
+the repo checkout on the host do not exist on macOS; meetbot
 runs on the WSL automation host only.
 
 ## What this is
@@ -61,7 +63,7 @@ mid-meeting.
 ## Sending a bot by hand
 
 ```bash
-cd .
+cd <repo-root>
 MEETBOT=1 VEXA_API_BASE=http://localhost:8060 python3 meeting-recorder/vexa_bots.py \
   send --meet "https://meet.google.com/xxx-yyyy-zzz" --title "Meeting name"
 
@@ -105,8 +107,7 @@ before the denial — that is the only thing distinguishing them.
 
 **The bot joins as the owner, so it can eject the owner.** When the same identity is already in
 the call, Meet offers `Join here too` AND `Switch here`. `Switch here` MOVES the session
-to the bot and drops the owner's — it did exactly that during a live Marketplace scrum on
-20 Jul. `JOIN_BUTTON_TEXTS` order is load-bearing: `Join here too` must sit above the
+to the bot and drops the owner's — it did exactly that during a live team meeting. `JOIN_BUTTON_TEXTS` order is load-bearing: `Join here too` must sit above the
 bare `Join` prefix, and `Switch here` must never be in that list.
 
 **`Join here too` is hidden behind a collapsed disclosure.** It lives inside
@@ -114,7 +115,7 @@ bare `Join` prefix, and `Switch here` must never be in that list.
 matcher skips zero-size elements. So the ONLY visible control is the session-stealing
 one. Expand the disclosure before searching for a join control. This is why the logs
 honestly read "the only control offered was Switch here" while the owner could plainly see
-`Join here too` on his screen: both were true, from different vantage points.
+`Join here too` on their screen: both were true, from different vantage points.
 
 **Material icon ligatures are text inside the button.** A control's `textContent` comes
 back as `add_to_queueJoin here too`, so prefix matching misses it entirely. Both matchers
@@ -145,7 +146,7 @@ benign skip (never admitted / nobody spoke). `failed`/`stopped` + 0 segments is 
 recorder failure and raises a **fail** heartbeat. The client checks status BEFORE
 segment count; reversing that order laundered real losses into green heartbeats.
 
-**cmd_auto reads the Work calendar only** (`gcal --profile work`). Meetings on the owner's
+**cmd_auto reads the work calendar only** (`gcal --profile <work profile>`; LOCAL.md names it). Meetings on the owner's
 personal calendar are invisible to it — that is not a meetbot bug and vexa behaves the
 same.
 
@@ -163,12 +164,12 @@ Re-seeding it (when the Google session finally expires) needs a headed browser. 
 available, so this opens a real window on the Windows desktop:
 
 ```bash
-~/.cache/ms-playwright/chromium-1228/chrome-linux64/chrome \
-  --user-data-dir=~/tools/meetbot/data/bot-profile \
+$HOME/.cache/ms-playwright/chromium-1228/chrome-linux64/chrome \
+  --user-data-dir=$HOME/tools/meetbot/data/bot-profile \
   --no-first-run --no-default-browser-check --no-sandbox https://accounts.google.com/
 ```
 
-Sign in with the **Work** account, then close the window. Use the same Chromium binary
+Sign in with the **work** account, then close the window. Use the same Chromium binary
 meetbot uses — a session seeded in a different browser build gets re-verified by Google.
 
 ## Observability

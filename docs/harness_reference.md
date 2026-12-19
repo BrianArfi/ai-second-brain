@@ -22,6 +22,10 @@ Skills: `.agent/skills/` -- always check here first when looking for a skill/con
 
 **Worktree awareness**: This repo is sometimes opened via Windows worktree. The worktree may not have all files, and it is never the place to resolve a disagreement about state: fetch and compare against `origin/main`.
 
+**Workspace values in a skill (`LOCAL.md` and `local.json`)**: a generic skill never holds one workspace's names, paths or ids. Two optional files next to `SKILL.md` carry them, and both are git-ignored in this repo, excluded in `harness-manifest.toml`, and never copied or compared by `harness-tools pull`:
+- `LOCAL.md` is prose for the model. `SKILL.md` tells the model to read it first. A script never parses it.
+- `local.json` holds the values a script reads. One flat JSON object. A script resolves a value in this order: the env var, then the key in `local.json` in its own skill folder, then a generic default. The key is the env var name (for example `HARNESS_HEALTH_GCAL_PROFILE`); a few older scripts use a lowercase key such as `owner_slack_id`, and the skill's `SKILL.md` names it. Write each fact in one place: the value in `local.json`, at most a pointer to it in `LOCAL.md`.
+
 ---
 
 ## platform

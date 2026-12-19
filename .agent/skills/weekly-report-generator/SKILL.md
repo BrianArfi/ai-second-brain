@@ -3,6 +3,8 @@ name: Weekly Report Generator
 description: A skill to synthesize project updates into a comprehensive weekly progress report. Requires verifying AGENT_STATE.md and pulling API data from Google Drive, Google Calendar, Slack, and Fathom.
 ---
 
+If LOCAL.md exists in this folder, read it first: it holds this workspace's own names, paths and ids.
+
 # Weekly Report Generator Skill
 
 This skill outlines the process for creating detailed weekly reports. It MUST leverage real-time API integrations across the user's "Second Brain" to prevent hallucination or missing context.
