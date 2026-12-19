@@ -31,6 +31,7 @@ under a version.
 - **Jira project keys come from one config file.** Scripts, connectors and the dashboard no longer hard-code a former client's Jira project keys or portfolio names. They read `config/jira_projects.json` (gitignored; copy `config/jira_projects.example.json`), with example keys ABC to JKL as the fallback. The dashboard reads the same data from a new read-only `GET /api/jira-config`. `jira_client.py` now looks board ids up through the Jira API instead of a hard-coded table.
 - **Former client portfolio, squad and client names replaced with example names.** Portfolio slugs, tagger aliases, premeeting card hints, docs, workflows and templates now use Example App, Commerce Suite, Operations, People Suite, Example Shop, ExampleBank and ExampleClient B to E. The old commerce portfolio slug is now `commerce-suite`.
 - **Real people's names and client brand names replaced.** Colleague and client contact names in scripts, tests, skills, docs and the dashboard are now fictional placeholders (Alex Doe, Sam Roe and so on). Client, partner and merchant brands, including inside Slack channel names, are now ExampleClient, ExampleMerchant or ExampleVendor. The owner alias table in `waiting_owner_alias.py` is now a three-entry example.
+- Removed from the tree: three one-off scripts for a former client's product sheet (a sheet migration, a batch doc upload and a task board builder). They held client roadmap data.
 
 - **Project `CLAUDE.md` trimmed under the 6 KB budget.** The part outside the ASB:MANAGED blocks went from about 6.8 KB to about 6.1 KB, under the 6144 B budget that `harness_budget_check.py` enforces. Lines whose full text already lives in `docs/claude_md_detail.md` are now shorter pointers, and near-duplicate wording was merged. Every hard rule keeps its core. The ASB:MANAGED blocks are untouched.
 - Project `CLAUDE.md` and `AGENTS.md`: a new ASB:MANAGED `identity` block, "Your Name: Assistant". The assistant refers to itself by name in the third person and never says "I" or "me" for itself. It applies to chat replies, choice cards, summaries and status lines, not to text the person publishes as themselves. The person can rename it in Settings.
@@ -457,8 +458,6 @@ under a version.
 - **Slack channel rename**, approval-gated like post and create.
 - **Automation holds are visible.** `automation_settings.py` gives every automation
   one `held` block that says what is held, why, and when it clears.
-- **Task board builder.** `build_task_board.py` builds one Kanban board from a
-  roadmap sheet and a backlog, ready for a Linear import.
 - **Windows dictation helper.** `meeting-recorder/dictate_win.pyw` records from a
   global hotkey and puts the transcript on the clipboard.
 

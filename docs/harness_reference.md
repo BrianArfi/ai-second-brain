@@ -236,7 +236,7 @@ Use `pdftotext`, not the `Read` tool. Use `Read` only when the user directly ask
 
 ### Work product tracking
 - **Master Product List** -- [`.agent/skills/master-product-list/register_prd.py`](../.agent/skills/master-product-list/register_prd.py): register a PRD into the MPL sheet + local md.
-- **Work Link Sync** -- [`.agent/skills/work-link-sync/link_sync.py`](../.agent/skills/work-link-sync/link_sync.py): link a GDoc URL to MPL rows + Master Doc; [`batch_master_docs_upload.py`](../.agent/skills/work-link-sync/batch_master_docs_upload.py) for bulk (`--dry-run`).
+- **Work Link Sync** -- [`.agent/skills/work-link-sync/link_sync.py`](../.agent/skills/work-link-sync/link_sync.py): link a GDoc URL to MPL rows + Master Doc.
 
 ### Operational / Dashboard automation
 - **Command Queue** -- [`.agent/skills/command-queue/scripts/command_queue.py`](../.agent/skills/command-queue/scripts/command_queue.py): routes the owner's dashboard ticket task-comments to auto-dispatched headless `claude -p` workers, triaging by model+effort per CLAUDE.md. `scan` (enqueue), `dispatch --live` (spawn workers), `report` (queue status).
