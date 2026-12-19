@@ -4,7 +4,7 @@ gdoc_insert_images.py -- replace [[TOKEN]] placeholders in a Google Doc with rea
 
 WHY THIS EXISTS
 ---------------
-On 5 Aug 2026 the ExampleClient BRD was found carrying 19 unresolved [[IMG_*]] tokens
+On 5 Aug 2026 the ExampleBank B BRD was found carrying 19 unresolved [[IMG_*]] tokens
 instead of its 19 mockups. The cause was structural, not a missed step: the
 harness had no way to write into a Google Doc body at all. `gdocs_create.py`
 builds a Doc by uploading HTML through Drive's converter
@@ -13,7 +13,7 @@ needs only the `drive` scope and cannot place an image at a position.
 
 Regenerating the Doc from markdown is NOT an acceptable fix once a document is
 in review: Google anchors comments to text ranges, so replacing the body
-orphans every open comment. On the ExampleClient BRD that would have discarded five
+orphans every open comment. On the ExampleBank B BRD that would have discarded five
 unresolved CEO comments.
 
 So this does surgical insertion via the Docs API: delete the placeholder's text

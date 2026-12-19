@@ -2,10 +2,10 @@
 """
 doc_share_gate.py -- block a client-facing doc from being shared until it is actually shareable.
 
-Written 5 Aug 2026 after the ExampleClient BRD was found sitting on Drive with
+Written 5 Aug 2026 after the ExampleBank B BRD was found sitting on Drive with
 `{"role": "commenter", "type": "anyone"}` (public to anyone with the link) while
 carrying 19 unresolved [[IMG_*]] placeholder tokens instead of its 19 mockups,
-and a paragraph describing ExampleClient's internal politics.
+and a paragraph describing ExampleBank B's internal politics.
 
 Four gates, any one of which fails the run:
 

@@ -621,7 +621,7 @@ window.Tabs = window.Tabs || {};
 
   /* Freshness of the tree as a whole. work_tree.json has exactly one writer
      (evening-update step 5c, narrow) and one full regenerator (/weekly-report),
-     so it CAN silently freeze: it sat at 30 Jul for five days while ExampleClient shipped
+     so it CAN silently freeze: it sat at 30 Jul for five days while ExampleBank B shipped
      a BRD revision, and the tab read as live the whole time. `refreshed_wib` is
      the nightly narrow pass; `generated_wib` is the last full rebuild. Show the
      newer of the two, and warn once it stops being today's. */

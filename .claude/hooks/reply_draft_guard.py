@@ -5,7 +5,7 @@ the owner, 29 Sep 2026: "the thread history and the original message, can you in
 in the summary of the proposed draft for reply drafts? often i am trying to guess the
 original message." The rule already existed in memory
 (feedback-slack-sending-and-drafts, "Reply Drafts Show Original And Pointers") and was
-still skipped: the Teammate ExampleClient reply draft went to him with a one-line "why" and no
+still skipped: a client reply draft went to him with a one-line "why" and no
 quote. A rule that lives only in recall fails exactly when the drafter is busy, so
 this checks the file.
 
