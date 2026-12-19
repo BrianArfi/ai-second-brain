@@ -30,6 +30,7 @@ under a version.
 - **Client leftovers removed, and an opt-in to push only from the machine with the private denylist.** A client promo page and a client BRD template (names swapped, still client documents) are removed, with the two references to the template reworded. `jira-connector/scripts/archive_all.py` no longer lists project keys or a Jira site: pass `--projects`, `--domain` and an optional `--audit-file`, or set `JIRA_ARCHIVE_PROJECTS` and `JIRA_DOMAIN`. `.githooks/pre-push` now honours `git config harness.requireDenylist true`: with it set and the denylist file missing, the push is refused. Without it nothing changes. Documented in `tools/harness-tools/README.md`.
 - **Jira project keys come from one config file.** Scripts, connectors and the dashboard no longer hard-code a former client's Jira project keys or portfolio names. They read `config/jira_projects.json` (gitignored; copy `config/jira_projects.example.json`), with example keys ABC to JKL as the fallback. The dashboard reads the same data from a new read-only `GET /api/jira-config`. `jira_client.py` now looks board ids up through the Jira API instead of a hard-coded table.
 - **Former client portfolio, squad and client names replaced with example names.** Portfolio slugs, tagger aliases, premeeting card hints, docs, workflows and templates now use Example App, Commerce Suite, Operations, People Suite, Example Shop, ExampleBank and ExampleClient B to E. The old commerce portfolio slug is now `commerce-suite`.
+- **Real people's names and client brand names replaced.** Colleague and client contact names in scripts, tests, skills, docs and the dashboard are now fictional placeholders (Alex Doe, Sam Roe and so on). Client, partner and merchant brands, including inside Slack channel names, are now ExampleClient, ExampleMerchant or ExampleVendor. The owner alias table in `waiting_owner_alias.py` is now a three-entry example.
 
 - **Project `CLAUDE.md` trimmed under the 6 KB budget.** The part outside the ASB:MANAGED blocks went from about 6.8 KB to about 6.1 KB, under the 6144 B budget that `harness_budget_check.py` enforces. Lines whose full text already lives in `docs/claude_md_detail.md` are now shorter pointers, and near-duplicate wording was merged. Every hard rule keeps its core. The ASB:MANAGED blocks are untouched.
 - Project `CLAUDE.md` and `AGENTS.md`: a new ASB:MANAGED `identity` block, "Your Name: Assistant". The assistant refers to itself by name in the third person and never says "I" or "me" for itself. It applies to chat replies, choice cards, summaries and status lines, not to text the person publishes as themselves. The person can rename it in Settings.
@@ -1087,7 +1088,7 @@ template's fresh history. Grouped by theme rather than by commit:
   indicators in the UI.
 - **2026-07-05**: Portfolio tab Phase 2 rollout. Four Work teams live with
   workflow-verified data (Marketplace, Platform, and B2C initiatives seeded from Jira
-  epics plus harvest, 25 initiatives across ExampleClient and ExampleClient), 43 tickets tagged
+  epics plus harvest, 25 initiatives across ExampleVendor B and ExampleClient H), 43 tickets tagged
   with their initiative, 27 corrections applied from a 4-agent adversarial verify pass,
   and the legacy "Select Data" dropdown removed now that the tab reads live data by
   default.

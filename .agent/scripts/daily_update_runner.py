@@ -240,7 +240,7 @@ FILE_SCAN_TIMEOUT = 15
 CALENDAR_TIMEOUT = 20
 SLACK_LIST_TIMEOUT = 120  # raised from 15: listing now paginates im/mpim and sweeps users.list for DM names
 SLACK_HISTORY_TIMEOUT = 20   # per channel; threads can be slow
-SLACK_HISTORY_TIMEOUT_MORNING = 20  # was 12; ksa-2026-stc-channel-exampleprogram and linear-help timed out on 11 Nov 2026
+SLACK_HISTORY_TIMEOUT_MORNING = 20  # was 12; ksa-2026-exampleclient-f-channel-exampleprogram and linear-help timed out on 11 Nov 2026
 BACKLOG_TIMEOUT = 10
 
 # Overall safety net: kill entire script after this many seconds

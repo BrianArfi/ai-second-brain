@@ -28,8 +28,8 @@ Command line:
     python3 .agent/scripts/work_tree.py list --kind client
     python3 .agent/scripts/work_tree.py add-node --id promo-p2 --label "Phase 2" \
         --kind phase --parent promo --summary "..."
-    python3 .agent/scripts/work_tree.py archive-node apple-stc --why "shipped"
-    python3 .agent/scripts/work_tree.py unarchive-node apple-stc   # restores the old status
+    python3 .agent/scripts/work_tree.py archive-node exampleclient-g --why "shipped"
+    python3 .agent/scripts/work_tree.py unarchive-node exampleclient-g   # restores the old status
     python3 .agent/scripts/work_tree.py alias --initiative mp-exampleprogram-eshop --node exampleprogram
     python3 .agent/scripts/work_tree.py set-health d4 --status critical --why "..." [--until 2026-10-31]
     python3 .agent/scripts/work_tree.py clear-health d4

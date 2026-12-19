@@ -109,7 +109,7 @@ def main():
     prod_upload_l2      = 'Testing & Prod deployment'
     orders_l2           = 'Orders & fulfilment integration'
     improvements_l2s    = {
-        'ExampleClient Shipping: Ship-to-Office & Repackage',
+        'ExampleVendor B Shipping: Ship-to-Office & Repackage',
         'Hide Customer Details Before Order Acceptance',
         'AWB Upload: Support Image Files',
         'Self-Managed Delivery: Automated Status via Estimated Time',

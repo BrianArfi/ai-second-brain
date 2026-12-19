@@ -56,11 +56,11 @@ flowchart LR
 | Noise dropped by rules | 85 of 88 | most |
 | Noise left before the label pass | 5.5% of what is kept | under 10% |
 
-The 3 noise rows left are human summaries in the FYI notes ("Ines thanks in #f-team") with no message text for a rule to read.
+The 3 noise rows left are human summaries in the FYI notes ("Alex thanks in #f-team") with no message text for a rule to read.
 
 **Live run, 20:34 WIB** (all sources except Linear): 374 messages became 164 conversations. 3 closed because you had already answered, 63 filtered by rule, 28 moved to Older, 70 went to the label pass. Haiku labelled 32 actionable (3 blocking, 19 decision, 10 reply), 26 FYI, 12 noise. Reading the 32 by hand, about 3 are not asks (YourManager "Yes in", Teammate's forwarded event invite, Teammate's "updates are in the sheet"), so noise in the actionable list is about 10%, at the target line. A fourth ("Thannnnk yoooou") is now caught by the rules.
 
-**The six thread items the ledger missed:** Noha (#temp-work-x-ExampleClient), Teammate (DM) and Teammate's Q3 recap question (DM) surface as actionable. Teammate (#proj-b2c-whatsapp-otp) surfaces as FYI, the same label the hand pass gave it. Teammate (#newbiz-pif-2026) and Teammate's SACO date closed correctly: you replied in both threads this afternoon. Teammate (#work-seller-portal) was labelled noise by haiku where the hand pass said FYI; the label prompt now says a teammate's status update is FYI. That fix is not yet re-measured.
+**The six thread items the ledger missed:** Sam (#temp-work-x-examplevendor-b), Teammate (DM) and Teammate's Q3 recap question (DM) surface as actionable. Teammate (#proj-b2c-whatsapp-otp) surfaces as FYI, the same label the hand pass gave it. Teammate (#newbiz-exampleclient-g-2026) and Teammate's SACO date closed correctly: you replied in both threads this afternoon. Teammate (#work-seller-portal) was labelled noise by haiku where the hand pass said FYI; the label prompt now says a teammate's status update is FYI. That fix is not yet re-measured.
 
 ## Fix pass, 30 Sep 2026
 
@@ -81,7 +81,7 @@ A review found twelve ways v2 could drop a real ask or show it twice, and asked 
 | An ASB member with an empty `me` block never closes anything | The report warns when none of your replies were found. |
 | "Needs decision" was inflated, 19 of 32 | The prompt needs an explicit choice, reads your last reply, and needs a reason naming who wants what. A cc-only or watch-only item cannot be marked as needing you unless it names you. |
 
-**Less junk:** only new or changed items are listed in full, capped at 7, with several items from one person on one line (names matched across tools, so "Teammate" and "Teammate" are one person). Still-open, FYI, promised, older and filtered items are counts with a collapsed list; the filtered count is broken down by rule. After 3 dismissals or 5 expiries from one sender or channel with no reply, the report suggests a mute. Once there are two weeks of history, it prints how many flagged items you acted on; under 70% means junk is getting through.
+**Less junk:** only new or changed items are listed in full, capped at 7, with several items from one person on one line (names matched across tools, so "Kim Al Poe" and "Kim Poe" are one person). Still-open, FYI, promised, older and filtered items are counts with a collapsed list; the filtered count is broken down by rule. After 3 dismissals or 5 expiries from one sender or channel with no reply, the report suggests a mute. Once there are two weeks of history, it prints how many flagged items you acted on; under 70% means junk is getting through.
 
 **Re-measured:** 31 unit tests pass. The 29 Sep eval still keeps all 23 real asks and drops 85 of 88 noise rows. First live run after the fix: 631 conversations, 60 new for you before labelling (7 shown in full), 27 older, 55 filtered. A second run over Slack threads and Gmail found 10 promises you made ("i'll schedule early tomorrow") that the old version closed as done.
 

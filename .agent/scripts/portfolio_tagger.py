@@ -69,28 +69,28 @@ VALID = ('marketplace', 'platform', 'b2c', 'commerce-suite', 'unknown') + tuple(
 # primary source -- a PRD/BRD owner line, a MOM label, or the Jira project key.
 ALIASES = {
     'marketplace': [
-        'entertainer', 'example program', 'exampleprogram', 'al-ExampleProgram', 'exampleco',
-        'buy box', 'buybox', 'ExampleFeature', 'apple store', 'ExampleClient', 'ExampleClient',
-        'mastercard', 'exampleclient b', 'people suite', 'agora', 'demo marketplace', 'examplebank b',
+        'example program', 'exampleprogram', 'al-ExampleProgram', 'exampleco',
+        'buy box', 'buybox', 'ExampleFeature', 'ExampleClient', 'exampleclient f',
+        'exampleclient g', 'exampleclient b', 'people suite', 'demo marketplace', 'examplebank b',
         'earn model', 'cashback', 'catalog approval', 'storefront ranking',
         'here maps', 'here map',
     ],
     'platform': [
-        'ExampleVendor', 'stc', 'Example Catalogue', 'online catalog',
+        'ExampleVendor', 'Example Catalogue', 'online catalog',
         'merchandise service', 'merchandise api', 'examplebank ', 'payout',
-        'points exchange', 'sms gateway', 'msg-91', 'twilio', 'ExampleClient',
-        'ExampleClient', 'ExampleClient', 'ExampleVendor', 'awb', 'spl', 'Teammate',
+        'points exchange', 'sms gateway', 'msg-91', 'twilio', 'examplemerchant a',
+        'examplemerchant b', 'ExampleVendor', 'awb', 'spl', 'Teammate',
         'notification hub', 'devops', 'selective inventory',
     ],
     'b2c': [
-        'b2c', 'example app', 'ExampleClient', 'ExampleClient',
+        'b2c', 'example app', 'examplevendor b',
         'app store launch', 'play store', 'react native', 'mobile app',
-        'ExampleClient', 'card-connect', 'ExampleClient', 'ExampleVendor', 'in-app',
+        'examplevendor c', 'ExampleVendor', 'in-app',
     ],
     'commerce-suite': [
         'commerce suite', 'seller portal', 'redemption api', 'storefront analytics', 'oms',
         'order management', 'pim', 'tms', 'promo engine', 'mixed payment',
-        'ExampleClient', 'ecommerce core', 'e-commerce core', 'ecomm core',
+        'exampleclient h', 'ecommerce core', 'e-commerce core', 'ecomm core',
         'ecommcore', 'front-end builder', 'product information management',
     ],
 }
@@ -123,8 +123,8 @@ TICKET_PREFIXES = [(k + '-', JIRA_PORTFOLIO[k])
 # Resolve by the surrounding context, and return None when it is genuinely
 # ambiguous rather than defaulting to either side.
 STOREFRONT_INSTANCE_MARKERS = [
-    'exampleco', 'example program', 'exampleprogram', 'al-ExampleProgram', 'ExampleClient', 'ExampleClient',
-    'mastercard', 'exampleclient b', 'people suite', 'agora', 'examplebank c', 'examplebank b', 'entertainer',
+    'exampleco', 'example program', 'exampleprogram', 'al-ExampleProgram', 'ExampleClient', 'exampleclient f',
+    'exampleclient g', 'exampleclient b', 'people suite', 'examplebank c', 'examplebank b',
     'examplebank d', 'demo marketplace',
 ]
 STOREFRONT_PRODUCT_MARKERS = [
@@ -153,9 +153,9 @@ PROJECT_MAP = {
     'example program / exampleco': 'marketplace',
     'exampleprogram store ui/ux revamp': 'marketplace',
     'exampleprogram earn model': 'marketplace',
-    'exampleprogram apple store': 'marketplace',
+    'exampleprogram exampleclient g': 'marketplace',
     'exampleco merchandise': 'marketplace',
-    'entertainer': 'marketplace',
+    'exampleclient f': 'marketplace',
     'platform': 'platform',
     'work/platform': 'platform',
     'ExampleVendor': 'platform',

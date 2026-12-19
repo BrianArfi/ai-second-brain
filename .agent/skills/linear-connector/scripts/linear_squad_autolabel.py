@@ -73,8 +73,8 @@ BOARD_SQUAD = dict(_JIRA_CFG.get("squads", {}))
 MIXED_BOARDS = {}
 PRODUCT_TO_SQUAD = {"DevOps": "DevOps Squad",
                     # 17 Nov 2026: Product label split into two products, one squad
-                    "ExampleClient": "ExampleClient and Rewards",
-                    "Rewards Portal": "ExampleClient and Rewards"}
+                    "ExampleMerchant B": "ExampleMerchant B and Rewards",
+                    "Rewards Portal": "ExampleMerchant B and Rewards"}
 
 LABELS_Q = """query($after:String){issueLabels(first:100,after:$after){
  nodes{id name team{key} parent{name} retiredAt} pageInfo{hasNextPage endCursor}}}"""

@@ -140,9 +140,9 @@ COMPONENT_MASTER_DOC = {
         'https://docs.google.com/document/d/<YOUR_DRIVE_ID>/edit?usp=drivesdk',
         'Physical Goods Marketplace'
     ),
-    'ExampleClient Migration': (
+    'ExampleVendor C Migration': (
         'https://docs.google.com/document/d/<YOUR_DRIVE_ID>/edit?usp=drivesdk',
-        'ExampleClient Migration'
+        'ExampleVendor C Migration'
     ),
     'Mixed Payment Engine v.1': (
         'https://docs.google.com/document/d/<YOUR_DRIVE_ID>/edit?usp=drivesdk',
