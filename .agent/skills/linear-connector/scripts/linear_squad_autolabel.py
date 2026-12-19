@@ -9,11 +9,10 @@ Evidence, first match wins:
   1. Parent issue carries a Squad label.
   2. Project carries a Product label that is also a Squad label in the
      issue's team (Product "DevOps" = Squad "DevOps Squad").
-  3. Jira source board in the synced Jira link: ABC Travel Shop, ABC B2C
-     Super App, ABC and ABC Example App, ML LiveOps, ABC ExampleClient Suite,
-     RP ExampleClient and Rewards, SP ExamplePlatform. SP is skipped when the
-     project or title names LMS, Spotlight or SACO (those sit on the SP board
-     but are not ExamplePlatform work).
+  3. Jira source board in the synced Jira link: the project key maps to a squad
+     through the "squads" map in config/jira_projects.json (for example ABC to
+     "Squad One"). A board that also hosts work of other squads can be listed in
+     MIXED_BOARDS with a regex of the work to skip.
 
     python3 .agent/skills/linear-connector/scripts/linear_squad_autolabel.py [--team W1] [--out PATH]
     python3 .agent/skills/linear-connector/scripts/linear_squad_autolabel.py --apply --approved
@@ -23,6 +22,7 @@ Without --apply it is a dry run and prints the plan. --apply needs --approved
 passes it). Only Squad labels are ever added; nothing is removed or renamed.
 """
 import argparse
+import json
 import os
 import re
 import sys
@@ -38,10 +38,39 @@ sys.path.insert(0, os.path.join(L.REPO_ROOT, ".agent", "scripts"))
 from file_utils import require_send_approval  # noqa: E402
 
 WORLDS = ("W1", "W2", "W3")
-BOARD_SQUAD = {"ABC": "Travel Shop", "ABC": "Example App", "ABC": "Example App",
-               "ABC": "Example App", "ML": "LiveOps", "ABC": "ExampleClient Suite",
-               "RP": "ExampleClient and Rewards", "SP": "ExamplePlatform"}
-SP_SKIP = re.compile(r"\b(LMS|Spotlight|SACO|Offer-to-Product)\b", re.I)
+# Jira project config: config/jira_projects.json (gitignored), else the example file,
+# else the inline copy of the example values.
+_EXAMPLE_JIRA_PROJECTS = {
+    "sites": {"yourcompany.atlassian.net": ["ABC", "DEF"],
+              "examplevendor.atlassian.net": ["GHI", "JKL"]},
+    "portfolios": {"ABC": "portfolio-a", "DEF": "portfolio-b",
+                   "GHI": "portfolio-c", "JKL": "portfolio-c"},
+    "squads": {"ABC": "Squad One", "DEF": "Squad Two",
+               "GHI": "Squad Three", "JKL": "Squad Three"},
+}
+
+def _load_jira_projects():
+    root = os.path.dirname(os.path.abspath(__file__))
+    while not os.path.isdir(os.path.join(root, ".agent")):
+        parent = os.path.dirname(root)
+        if parent == root:
+            return _EXAMPLE_JIRA_PROJECTS
+        root = parent
+    for name in ("jira_projects.json", "jira_projects.example.json"):
+        try:
+            with open(os.path.join(root, "config", name), encoding="utf-8") as fh:
+                return json.load(fh)
+        except (OSError, ValueError):
+            continue
+    return _EXAMPLE_JIRA_PROJECTS
+
+_JIRA_CFG = _load_jira_projects()
+
+# Jira project key -> Squad label name, from the config.
+BOARD_SQUAD = dict(_JIRA_CFG.get("squads", {}))
+# Board key -> compiled regex; an issue whose project or title matches is NOT
+# labelled from that board (the board hosts work of other squads too). Empty by default.
+MIXED_BOARDS = {}
 PRODUCT_TO_SQUAD = {"DevOps": "DevOps Squad",
                     # 17 Nov 2026: Product label split into two products, one squad
                     "ExampleClient": "ExampleClient and Rewards",
@@ -81,11 +110,13 @@ def decide(i, valid):
         if s:
             return s, f"project Product label {prods[0]}"
     text = " ".join((a.get("url") or "") + " " + (a.get("title") or "") for a in i["attachments"]["nodes"])
-    boards = set(re.findall(r"\b(" + "|".join(BOARD_SQUAD) + r")-\d+\b", text))
+    keys_alt = "|".join(re.escape(k) for k in sorted(BOARD_SQUAD, key=len, reverse=True))
+    boards = set(re.findall(r"\b(" + keys_alt + r")-\d+\b", text)) if keys_alt else set()
     if len(boards) == 1:
         b = boards.pop()
-        if b == "SP" and SP_SKIP.search((proj.get("name") or "") + " " + i["title"]):
-            return None, "SP board but LMS/Spotlight/SACO work"
+        skip = MIXED_BOARDS.get(b)
+        if skip and skip.search((proj.get("name") or "") + " " + i["title"]):
+            return None, "%s board but work of another squad" % b
         if b in BOARD_SQUAD and ok(BOARD_SQUAD[b]):
             return BOARD_SQUAD[b], f"Jira board {b}"
     return None, "no clear evidence"

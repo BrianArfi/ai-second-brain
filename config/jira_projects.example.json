@@ -1,0 +1,6 @@
+{
+  "_readme": "Jira project keys per Atlassian site. Copy to config/jira_projects.json (gitignored) and put your own keys in.",
+  "sites": {"yourcompany.atlassian.net": ["ABC", "DEF"], "examplevendor.atlassian.net": ["GHI", "JKL"]},
+  "portfolios": {"ABC": "portfolio-a", "DEF": "portfolio-b", "GHI": "portfolio-c", "JKL": "portfolio-c"},
+  "squads": {"ABC": "Squad One", "DEF": "Squad Two", "GHI": "Squad Three", "JKL": "Squad Three"}
+}

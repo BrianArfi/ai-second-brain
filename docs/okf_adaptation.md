@@ -93,7 +93,7 @@ stale_after: 2026-09-30
 
 Semantics are simply `today >= stale_after` means stale. This directly serves the standing instruction to verify that a memory's named files and flags still exist before recommending them.
 
-**Best fit:** anything with a real horizon. Sprint targets (all ABC/ABC/ABC sprints target 13 Aug), the ExampleClient Merchandise API review window closing 13 Aug, the Secondary transition.
+**Best fit:** anything with a real horizon. Sprint targets (all sprints on one board share a target date), an external API review window with a closing date, a planned migration cutover.
 
 ### 3. Attested Computation for Work metric definitions
 

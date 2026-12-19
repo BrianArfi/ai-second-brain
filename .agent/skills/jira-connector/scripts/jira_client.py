@@ -42,44 +42,75 @@ if not EMAIL or not TOKEN:
 AUTH = HTTPBasicAuth(EMAIL, TOKEN)
 HEADERS = {"Accept": "application/json"}
 
-# 4 Work development boards map
-BOARDS = {
-    608: {
-        "name": "E-commerce Core",
-        "domain": "examplevendor.atlassian.net",
-        "project_key": "ABC"
-    },
-    508: {
-        "name": "Example App",
-        "domain": "examplevendor.atlassian.net",
-        "project_key": "ABC"
-    },
-    674: {
-        "name": "Storefront (Teammate)",
-        "domain": "examplevendor.atlassian.net",
-        "project_key": "ABC"
-    },
-    52: {
-        "name": "Marketplace",
-        "domain": "yourcompany.atlassian.net",
-        "project_key": "MP"
-    },
-    76: {
-        "name": "Platform Team",
-        "domain": "yourcompany.atlassian.net",
-        "project_key": "ABC"
-    }
+# ── Jira project config ───────────────────────────────────────────────────────
+# Project keys, sites, portfolios and squads come from config/jira_projects.json
+# (gitignored), else config/jira_projects.example.json, else the inline copy below.
+_EXAMPLE_JIRA_PROJECTS = {
+    "sites": {"yourcompany.atlassian.net": ["ABC", "DEF"],
+              "examplevendor.atlassian.net": ["GHI", "JKL"]},
+    "portfolios": {"ABC": "portfolio-a", "DEF": "portfolio-b",
+                   "GHI": "portfolio-c", "JKL": "portfolio-c"},
+    "squads": {"ABC": "Squad One", "DEF": "Squad Two",
+               "GHI": "Squad Three", "JKL": "Squad Three"},
 }
 
-# Each board belongs to exactly ONE of the owner's four portfolios. This map is the
-# mechanical portfolio boundary: a Marketplace sprint review reads board 52 only,
-# never ABC (Platform) or ABC/ABC (Example App).
-PORTFOLIO_BOARDS = {
-    'marketplace': [52],
-    'platform': [76],
-    'b2c': [508],
-    'Example App': [608, 674],
-}
+def _load_jira_projects():
+    root = os.path.dirname(os.path.abspath(__file__))
+    while not os.path.isdir(os.path.join(root, ".agent")):
+        parent = os.path.dirname(root)
+        if parent == root:
+            return _EXAMPLE_JIRA_PROJECTS
+        root = parent
+    for name in ("jira_projects.json", "jira_projects.example.json"):
+        try:
+            with open(os.path.join(root, "config", name), encoding="utf-8") as fh:
+                return json.load(fh)
+        except (OSError, ValueError):
+            continue
+    return _EXAMPLE_JIRA_PROJECTS
+
+_JIRA_CFG = _load_jira_projects()
+SITES = _JIRA_CFG.get("sites", {})
+# The FIRST site in the config is the company-managed site (it takes the Epic Link
+# field); every project on any other site is team-managed and rejects it.
+PRIMARY_SITE = next(iter(SITES), "")
+
+# Project key -> site. Domain is derived from the issue key prefix.
+KEY_DOMAINS = {k: site for site, keys in SITES.items() for k in keys}
+
+# One board entry per project key. Agile board ids are looked up from the API on
+# first use (see _board_id), so no board id is hard-coded here.
+BOARDS = {k: {"name": k, "domain": site, "project_key": k}
+          for k, site in KEY_DOMAINS.items()}
+
+_BOARD_ID_CACHE = {}
+
+def _board_id(info):
+    """Agile board id for a BOARDS entry, found by project key; None if unknown."""
+    key = info["project_key"]
+    if key in _BOARD_ID_CACHE:
+        return _BOARD_ID_CACHE[key]
+    bid = None
+    try:
+        r = requests.get(f"https://{info['domain']}/rest/agile/1.0/board",
+                         params={"projectKeyOrId": key, "maxResults": 1},
+                         headers=HEADERS, auth=AUTH, timeout=15)
+        if r.status_code == 200:
+            vals = r.json().get("values", [])
+            if vals:
+                bid = vals[0].get("id")
+    except Exception:
+        pass
+    _BOARD_ID_CACHE[key] = bid
+    return bid
+
+# Each project belongs to exactly ONE portfolio. This map is the mechanical
+# portfolio boundary: a sprint review of one portfolio reads only its own
+# project keys, never another portfolio's.
+PORTFOLIO_BOARDS = {}
+for _k, _pf in _JIRA_CFG.get("portfolios", {}).items():
+    if _k in BOARDS:
+        PORTFOLIO_BOARDS.setdefault(_pf, []).append(_k)
 
 def standardize_status(status_name):
     """Maps custom Jira status names to a standard set for clear reporting."""
@@ -97,16 +128,16 @@ _KANBAN_CACHE = {}
 def project_runs_sprints(domain, project_key):
     """True when the project still runs sprints, False when it is Kanban.
 
-    ABC, ABC and ABC moved off sprints onto Kanban. Their legacy issues still
-    carry a stale `sprint` field naming "ABC Sprint 18" with state `active`,
+    A project that moved off sprints onto Kanban still has legacy issues that
+    carry a stale `sprint` field naming an old sprint with state `active`,
     which nobody closed, so `sprint in openSprints()` keeps resolving and
-    _active_sprint_via_jql reported a phantom sprint that ended 27 Aug 2026.
+    _active_sprint_via_jql reported a phantom sprint that had already ended.
     The briefing then read that as a sprint four days overrun, which is not a
     thing that exists on a Kanban board.
 
     The reliable signal is the project feature list: a team-managed project
-    that runs sprints exposes a `backlog` feature in the ENABLED state. ABC
-    exposes no backlog feature at all. Board type does not work here, because
+    that runs sprints exposes a `backlog` feature in the ENABLED state. A
+    Kanban project exposes no backlog feature at all. Board type does not work here, because
     both the sprint boards and the Kanban boards report `type: simple`.
     """
     cache_key = (domain, project_key)
@@ -154,8 +185,7 @@ def _active_sprint_via_jql(domain, project_key):
     Team-managed boards report `type: simple` and answer
     /board/<id>/sprint with 400 "The board does not support sprints", even
     though the project still runs sprints and the `sprint` JQL function still
-    resolves them. Broke the three ExampleVendor boards (ABC/ABC/ABC) on 19 Aug
-    2026, which silently emptied the sprint table in the morning briefing.
+    resolves them. This broke every team-managed board once, which silently emptied the sprint table in the morning briefing.
     Read the issues by JQL instead and recover the sprint name/end date from
     the issues' own sprint field.
     """
@@ -220,7 +250,7 @@ def fetch_board_active_sprint_and_issues(board_id, info):
     url = f"https://{domain}/rest/agile/1.0/board/{board_id}/sprint?state=active"
 
     # A Kanban board has no sprint. Ask before falling back to the sprint field,
-    # which on ABC/ABC/ABC still names a sprint nobody closed.
+    # which on a Kanban project can still name a sprint nobody closed.
     if not project_runs_sprints(domain, info["project_key"]):
         return _kanban_snapshot(domain, info["project_key"])
 
@@ -282,10 +312,11 @@ def sprint_status(portfolio, stale_before=None):
         return {"error": f"unknown portfolio {portfolio!r}", "portfolio": portfolio}
 
     boards = []
-    for bid in board_ids:
-        info = BOARDS.get(bid)
+    for pkey in board_ids:
+        info = BOARDS.get(pkey)
         if not info:
             continue
+        bid = _board_id(info) or pkey
         data = fetch_board_active_sprint_and_issues(bid, info)
         if data.get("error"):
             boards.append({"board_id": bid, "name": info["name"], "error": data["error"]})
@@ -333,7 +364,8 @@ def sprint_status(portfolio, stale_before=None):
 def verify_all_connections():
     """Runs a quick pre-flight connectivity verification for all configured boards."""
     print("=== Jira Connector Connectivity Verification ===")
-    for bid, info in BOARDS.items():
+    for pkey, info in BOARDS.items():
+        bid = _board_id(info) or pkey
         domain = info["domain"]
         url = f"https://{domain}/rest/agile/1.0/board/{bid}"
         try:
@@ -354,7 +386,8 @@ def generate_daily_digest():
     
     has_active_sprints = False
     
-    for bid, info in BOARDS.items():
+    for pkey, info in BOARDS.items():
+        bid = _board_id(info) or pkey
         output.append(f"#### 📦 {info['name']} (Board #{bid})")
         
         sprint_data = fetch_board_active_sprint_and_issues(bid, info)
@@ -612,15 +645,16 @@ def create_issue(project_key, summary, issue_type="Story", priority="High", desc
     if assignee_account_id:
         fields["assignee"] = {"accountId": assignee_account_id}
     if parent:
-        # MP is company-managed: an Epic child needs BOTH the parent link and
-        # the Epic Link custom field, otherwise the board renders it orphaned.
-        # ExampleVendor (ABC, ABC, ABC) is team-managed and REJECTS customfield_10014
+        # The primary site (first in config/jira_projects.json) is company-managed:
+        # an Epic child needs BOTH the parent link and the Epic Link custom field,
+        # otherwise the board renders it orphaned.
+        # Every other site is team-managed and REJECTS customfield_10014
         # outright: "cannot be set. It is not on the appropriate screen".
-        # So the Epic Link field is sent only on the Work site.
+        # So the Epic Link field is sent only on the primary site.
         fields["parent"] = {"key": parent}
         # A sub-task inherits its parent's epic; Jira rejects the Epic Link on it.
         is_subtask = issue_type.lower().replace("-", "") == "subtask"
-        if epic_link_field and domain == "yourcompany.atlassian.net" and not is_subtask:
+        if epic_link_field and domain == PRIMARY_SITE and not is_subtask:
             fields[epic_link_field] = parent
     if labels:
         fields["labels"] = list(labels)
@@ -636,16 +670,8 @@ def create_issue(project_key, summary, issue_type="Story", priority="High", desc
 # ── Ticket read / edit ────────────────────────────────────────────────────────
 #
 # Domain is derived from the issue key prefix, because getting it wrong is the
-# single easiest way to waste a round trip: MP and ABC live on Work's own site,
-# ABC, ABC and ABC live on ExampleVendor's.
-
-KEY_DOMAINS = {
-    "MP": "yourcompany.atlassian.net",
-    "ABC": "yourcompany.atlassian.net",
-    "ABC": "examplevendor.atlassian.net",
-    "ABC": "examplevendor.atlassian.net",
-    "ABC": "examplevendor.atlassian.net",
-}
+# single easiest way to waste a round trip: each site hosts its own project keys
+# (see KEY_DOMAINS, built from config/jira_projects.json).
 
 def domain_for_key(issue_key, override=None):
     """Site that hosts this issue. Explicit --domain always wins."""
@@ -838,10 +864,13 @@ def transition_issue(issue_key, to_status=None, domain=None, list_only=False):
     return f"https://{domain}/browse/{issue_key}"
 
 def _board_for_key(issue_key):
-    """Board that owns this project key, from the BOARDS map."""
+    """Board that owns this project key (id looked up from the agile API)."""
     prefix = issue_key.split("-")[0].upper()
-    for bid, info in BOARDS.items():
+    for pkey, info in BOARDS.items():
         if info["project_key"] == prefix:
+            bid = _board_id(info)
+            if bid is None:
+                raise SystemExit(f"No Jira board found for project '{prefix}'.")
             return bid, info["domain"]
     raise SystemExit(f"No board mapped for project '{prefix}'.")
 
@@ -909,7 +938,7 @@ def main():
         parser.add_argument("--domain", default=None,
                             help="site; default is derived from the project key "
                                  "(KEY_DOMAINS). The old hardcoded examplevendor default "
-                                 "sent MP/ABC creates to the wrong site (29 Sep 2026).")
+                                 "sent creates for the other site to the wrong place.")
         parser.add_argument("--parent", default=None, help="epic or parent issue key")
         parser.add_argument("--label", action="append", default=[])
         parser.add_argument("--component", action="append", default=[])

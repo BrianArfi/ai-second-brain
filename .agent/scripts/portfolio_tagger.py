@@ -7,7 +7,7 @@ Why this exists
 `premeeting_cards.py` fell back to joining open items on ATTENDEE. Every meeting
 with a wide invite therefore inherited every open item those attendees owed,
 regardless of which of the owner's four portfolios the work actually sat in. A
-Marketplace sprint review ended up carrying Platform and Example App
+sprint review for one portfolio ended up carrying other portfolios'
 items purely because Teammate and Teammate were in the room.
 
 This writes a canonical `portfolio` onto each item so consumers can filter on the
@@ -25,7 +25,7 @@ Usage:
   python3 .agent/scripts/portfolio_tagger.py              # dry-run report
   python3 .agent/scripts/portfolio_tagger.py --apply      # write the field
   python3 .agent/scripts/portfolio_tagger.py --report-unknown
-  python3 .agent/scripts/portfolio_tagger.py --set WAIT-0091 Example App --apply
+  python3 .agent/scripts/portfolio_tagger.py --set WAIT-0091 portfolio-a --apply
 """
 
 import argparse
@@ -36,11 +36,32 @@ import sys
 from collections import Counter
 
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+
+def _jira_cfg():
+    """Jira keys, sites and portfolios: config/jira_projects.json, else the example file, else inline example values."""
+    base = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+    for name in ('jira_projects.json', 'jira_projects.example.json'):
+        try:
+            with open(os.path.join(base, 'config', name), encoding='utf-8') as fh:
+                return json.load(fh)
+        except (OSError, ValueError):
+            continue
+    return {'sites': {'yourcompany.atlassian.net': ['ABC', 'DEF'], 'examplevendor.atlassian.net': ['GHI', 'JKL']},
+            'portfolios': {'ABC': 'portfolio-a', 'DEF': 'portfolio-b', 'GHI': 'portfolio-c', 'JKL': 'portfolio-c'}}
+
+
+_JIRA = _jira_cfg()
+JIRA_SITE = {k: site for site, keys in _JIRA.get('sites', {}).items() for k in keys}
+JIRA_PORTFOLIO = _JIRA.get('portfolios', {})
+# Longest key first so a key that starts with another key is tested before it.
+JIRA_KEYS = sorted(JIRA_SITE, key=len, reverse=True)
+JIRA_ALT = '|'.join(re.escape(k) for k in JIRA_KEYS)
 PORTFOLIO_PATH = os.path.join(BASE_DIR, 'journal', 'state', 'portfolio.json')
 COMMITMENTS_PATH = os.path.join(BASE_DIR, 'journal', 'state', 'commitments.json')
 WAITING_ON_PATH = os.path.join(BASE_DIR, 'journal', 'state', 'waiting_on.json')
 
-VALID = ('marketplace', 'platform', 'b2c', 'Example App', 'unknown')
+VALID = ('marketplace', 'platform', 'b2c', 'Example App', 'unknown') + tuple(
+    p for p in dict.fromkeys(JIRA_PORTFOLIO.values()) if p not in ('marketplace', 'platform', 'b2c', 'Example App'))
 
 # Curated aliases for work that has no initiative entry in portfolio.json yet
 # (ExampleClient is the live example: greenfield, built by the Marketplace squad,
@@ -77,31 +98,26 @@ ALIASES = {
 # Short tokens that would false-positive as substrings ("oto" matches photo,
 # moto, automation), so they are matched on word boundaries instead.
 WORD_ALIASES = {
-    # OTO logistics aggregator sits with Example App, NOT Platform.
-    # Confirmed by the owner 27 Jul 2026 and by primary source: Teammate Rasheed runs
-    # it as an Example App sprint item (MOM 2026-06-18, and the 2026-06-22
-    # action "Confirm OTO logistics aggregator owner w/ Teammate" is assigned to
-    # Teammate). journal/state/portfolio.json was wrong and has been corrected.
+    # Example: a short vendor name that belongs to one portfolio even though
+    # journal/state/portfolio.json may file it elsewhere. Confirm the owner in a
+    # primary source before adding an entry here.
     'Example App': [r'\boto\b'],
 }
 
 # Jira project keys are an authoritative portfolio signal: each board belongs to
-# exactly one team (see BOARDS in .agent/skills/jira-connector/scripts/jira_client.py).
-# Order matters -- ABC must be tested before MP, or every ABC ticket reads as MP.
-TICKET_PREFIXES = [
-    ('ABC-', 'platform'),
-    ('MP-', 'marketplace'),
-    ('ABC-', 'b2c'),
-    ('ABC-', 'Example App'),
-    ('ABC-', 'Example App'),
+# exactly one team. Keys and their portfolios come from config/jira_projects.json
+# ("portfolios"). Order matters -- longest key first, so a key that starts with
+# another key is tested before it.
+TICKET_PREFIXES = [(k + '-', JIRA_PORTFOLIO[k])
+                   for k in sorted(JIRA_PORTFOLIO, key=len, reverse=True)] + [
     ('COM-', None),   # our own ledger ids, never a portfolio signal
     ('WAIT-', None),
 ]
 
 # "Storefront" names TWO different things and the word alone resolves nothing:
-#   - Marketplace owns the client-facing storefront INSTANCES (ExampleCo/Example Program,
+#   - One portfolio owns the client-facing storefront INSTANCES (ExampleCo/Example Program,
 #     ExampleClient, ExampleClient, ExampleClient ...) -- the running shops.
-#   - Example App owns the storefront PRODUCT (Front-end Builder +
+#   - Another portfolio owns the storefront PRODUCT (Front-end Builder +
 #     Template, Storefront API, Storefront Analytics) -- the thing instances are
 #     built with.
 # Resolve by the surrounding context, and return None when it is genuinely
@@ -113,7 +129,7 @@ STOREFRONT_INSTANCE_MARKERS = [
 ]
 STOREFRONT_PRODUCT_MARKERS = [
     'builder', 'template', 'analytics', 'storefront api', 'sdk', 'subscription',
-    'tenant onboarding', 'parity', 'stor-', 'front-end', 'frontend',
+    'tenant onboarding', 'parity', 'front-end', 'frontend',
     'sandbox', 'public api',
 ]
 
@@ -144,12 +160,7 @@ PROJECT_MAP = {
     'work/platform': 'platform',
     'ExampleVendor': 'platform',
     'fulfillment': 'platform',
-    'Example App': 'b2c',
-    'Example App': 'b2c',
-    'Example App': 'Example App',
-    'Example App': 'Example App',
     'ecommerce': 'Example App',
-    'Example App / storefront': 'Example App',
     'seller portal': 'Example App',
 }
 
@@ -192,7 +203,7 @@ def build_portfolio_index():
         name_keywords[tid] = kws
     return ini_to_team, name_keywords
 
-# Nearest ancestor wins, so Platform Services beats the Old World it sits in.
+# Nearest ancestor wins, so a specific subtree beats the broader one it sits in.
 # Nodes outside these subtrees (people, harness, admin, Work ID, GTM) say
 # nothing about a squad, and fall through to the older rules.
 NODE_PORTFOLIO = {

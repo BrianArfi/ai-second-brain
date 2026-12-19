@@ -10,7 +10,7 @@
 
 Reuses the Work OAuth client (work-drive-connector/credentials.json, same one
 gmail_auth_helper uses). Scope is drive.readonly so we can READ any doc your
-Work account can see (e.g. ExampleVendor-shared ABC docs)."""
+Work account can see (e.g. ExampleVendor-shared project docs)."""
 import os, sys, json, argparse
 from google_auth_oauthlib.flow import Flow
 

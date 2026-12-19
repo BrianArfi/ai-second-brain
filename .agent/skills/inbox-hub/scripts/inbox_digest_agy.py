@@ -202,13 +202,45 @@ def persist_draft(item_id, text):
         if os.path.exists(tmp):
             os.remove(tmp)
 
+# Jira project config: config/jira_projects.json (gitignored), else the example file,
+# else the inline copy of the example values.
+_EXAMPLE_JIRA_PROJECTS = {
+    "sites": {"yourcompany.atlassian.net": ["ABC", "DEF"],
+              "examplevendor.atlassian.net": ["GHI", "JKL"]},
+    "portfolios": {"ABC": "portfolio-a", "DEF": "portfolio-b",
+                   "GHI": "portfolio-c", "JKL": "portfolio-c"},
+    "squads": {"ABC": "Squad One", "DEF": "Squad Two",
+               "GHI": "Squad Three", "JKL": "Squad Three"},
+}
+
+def _load_jira_projects():
+    root = os.path.dirname(os.path.abspath(__file__))
+    while not os.path.isdir(os.path.join(root, ".agent")):
+        parent = os.path.dirname(root)
+        if parent == root:
+            return _EXAMPLE_JIRA_PROJECTS
+        root = parent
+    for name in ("jira_projects.json", "jira_projects.example.json"):
+        try:
+            with open(os.path.join(root, "config", name), encoding="utf-8") as fh:
+                return json.load(fh)
+        except (OSError, ValueError):
+            continue
+    return _EXAMPLE_JIRA_PROJECTS
+
+_JIRA_CFG = _load_jira_projects()
+
+# Ticket-id prefixes: generic ledger prefixes plus every Jira project key from the config.
+_TICKET_PREFIXES = "|".join(re.escape(k) for k in
+    ["COM", "WAIT", "DEC", "OMS", "T"] + sorted({k for ks in _JIRA_CFG.get("sites", {}).values() for k in ks}))
+
 # Hard-fact signals in a conversation. When the material a reply is built on
 # involves tickets, docs, links, numbers, or dates, a GLM draft is most likely to
 # invent a specific-but-wrong fact, and that is exactly the class haiku is weakest
 # at catching. Those runs escalate the review to sonnet; everything else stays on
 # haiku. See [[reference_agy_bridge]] and the token_efficiency changelog.
 _HARDFACT_RE = re.compile(
-    r'\b(?:COM|WAIT|ABC|ABC|ABC|ABC|ABC|DEC|OMS|COM|T)-\d+\b'   # Work ticket ids
+    r'\b(?:' + _TICKET_PREFIXES + r')-\d+\b'                      # ledger and Jira ticket ids
     r'|https?://|docs\.google\.com|\.md\b|\.pdf\b'                # docs / links
     r'|\b\d+\s?(?:days?|day|weeks?|hours?|%|SAR|USD|AED)\b'       # numeric facts
     r'|\b\d{4}-\d{2}-\d{2}\b'                                      # ISO dates

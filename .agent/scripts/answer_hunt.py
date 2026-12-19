@@ -66,11 +66,31 @@ MEETINGS = os.path.join(BASE_DIR, 'Clients', 'Work', 'meetings')
 OWNER = os.environ.get('OWNER_SLACK_ID', '<SLACK_ID>')
 API_PAUSE = 0.35
 
+def _jira_cfg():
+    """Jira keys, sites and portfolios: config/jira_projects.json, else the example file, else inline example values."""
+    base = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+    for name in ('jira_projects.json', 'jira_projects.example.json'):
+        try:
+            with open(os.path.join(base, 'config', name), encoding='utf-8') as fh:
+                return json.load(fh)
+        except (OSError, ValueError):
+            continue
+    return {'sites': {'yourcompany.atlassian.net': ['ABC', 'DEF'], 'examplevendor.atlassian.net': ['GHI', 'JKL']},
+            'portfolios': {'ABC': 'portfolio-a', 'DEF': 'portfolio-b', 'GHI': 'portfolio-c', 'JKL': 'portfolio-c'}}
+
+
+_JIRA = _jira_cfg()
+JIRA_SITE = {k: site for site, keys in _JIRA.get('sites', {}).items() for k in keys}
+JIRA_PORTFOLIO = _JIRA.get('portfolios', {})
+# Longest key first so a key that starts with another key is tested before it.
+JIRA_KEYS = sorted(JIRA_SITE, key=len, reverse=True)
+JIRA_ALT = '|'.join(re.escape(k) for k in JIRA_KEYS)
+
 sys.path.insert(0, os.path.join(BASE_DIR, '.agent', 'skills', 'chase-queue', 'scripts'))
 sys.path.insert(0, os.path.join(BASE_DIR, '.agent', 'scripts'))
 
 PERMALINK_RE = re.compile(r'/archives/([A-Z0-9]+)/p(\d{10})(\d{6})')
-TICKET_RE = re.compile(r'\b(?:MP|ABC|ABC|ABC|ABC|ABC|ML)-\d+\b')
+TICKET_RE = re.compile(r'\b(?:' + JIRA_ALT + r')-\d+\b')
 # Vocabulary that appears in half the workspace. A match on one of these is
 # noise wearing the costume of evidence, which is how the first version of this
 # script produced a false ANSWERED verdict.

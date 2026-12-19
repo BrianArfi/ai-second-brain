@@ -33,7 +33,7 @@ record shape in the dump. A reader of one can read the other.
 from team keys (`ENG-123`), and this repo did not know Work's until discovery
 ran. Two things the write step reports and the owner has to resolve:
 
-- **Jira key collisions.** A Linear team keyed `MP`, `ABC`, `ABC`, `ABC` or `ABC` makes an identifier ambiguous between two systems, and `work_tree_link.py`'s `JIRA_RE` would claim it and link to Atlassian. Reported as `jira_key_collisions`.
+- **Jira key collisions.** A Linear team keyed with any Jira project key from `config/jira_projects.json` (for example `ABC` or `GHI` in the example file) makes an identifier ambiguous between two systems, and `work_tree_link.py`'s `JIRA_RE` would claim it and link to Atlassian. Reported as `jira_key_collisions`.
 - **Portfolio assignment.** `portfolios` starts empty on purpose. Each team belongs to exactly one of the owner's four portfolios, the same mechanical boundary as `PORTFOLIO_BOARDS` in the Jira connector, and filing a team under the wrong one silently mixes portfolios in a review.
 
 ## Usage
@@ -55,7 +55,7 @@ python3 $L daily-digest
 # writes -- refuse without --approved
 python3 $L create-issue --team ENG --title "..." --description "..." --approved
 python3 $L update-issue ENG-123 --state "In Progress" --approved
-python3 $L create-issue --team W1 --title "..." --description-file spec.md --labels "Seller Portal,Example App" --approved
+python3 $L create-issue --team W1 --title "..." --description-file spec.md --labels "Seller Portal,Squad One" --approved
 python3 $L update-issue W1-123 --add-label "Bug" --remove-label "Feature" --description-file spec.md --approved   # --labels REPLACES the whole set
 python3 $L comment ENG-123 --body-file draft.md --approved
 

@@ -12,8 +12,8 @@ public GraphQL API.
 
 Rules (from Clients/Work/linear_jira_status_mapping.json and the Linear handbook):
 - Only issues whose Jira status category is not done.
-- Open epics become projects "[TEST] Example App: <summary>" (name prefix is set with
-  --project-prefix) together with ALL their children, closed ones too (rule of 18 Oct 2026,
+- Open epics become projects "[TEST] <squad>: <summary>" (the squad name comes from the "squads" map in
+  config/jira_projects.json, else the project key; the name prefix is set with --project-prefix) together with ALL their children, closed ones too (rule of 18 Oct 2026,
   --open-epics-all-children, default on). Skipped only when empty: no child, no description,
   no comment. Closed children get the mapped done state (Done; Won't Do -> Canceled), completedAt
   = Jira resolution date, no assignee (no notification; footer says who). Epics are not issues.
@@ -57,7 +57,44 @@ except Exception:
 SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO_ROOT = os.path.abspath(os.path.join(SKILL_DIR, "..", "..", ".."))
 API = "https://api.linear.app/graphql"
-JIRA_HOST = "https://examplevendor.atlassian.net"
+
+# Jira project config: config/jira_projects.json (gitignored), else the example file,
+# else the inline copy of the example values.
+_EXAMPLE_JIRA_PROJECTS = {
+    "sites": {"yourcompany.atlassian.net": ["ABC", "DEF"],
+              "examplevendor.atlassian.net": ["GHI", "JKL"]},
+    "portfolios": {"ABC": "portfolio-a", "DEF": "portfolio-b",
+                   "GHI": "portfolio-c", "JKL": "portfolio-c"},
+    "squads": {"ABC": "Squad One", "DEF": "Squad Two",
+               "GHI": "Squad Three", "JKL": "Squad Three"},
+}
+
+def _load_jira_projects():
+    root = os.path.dirname(os.path.abspath(__file__))
+    while not os.path.isdir(os.path.join(root, ".agent")):
+        parent = os.path.dirname(root)
+        if parent == root:
+            return _EXAMPLE_JIRA_PROJECTS
+        root = parent
+    for name in ("jira_projects.json", "jira_projects.example.json"):
+        try:
+            with open(os.path.join(root, "config", name), encoding="utf-8") as fh:
+                return json.load(fh)
+        except (OSError, ValueError):
+            continue
+    return _EXAMPLE_JIRA_PROJECTS
+
+_JIRA_CFG = _load_jira_projects()
+
+def _site_of(project):
+    """Jira site that hosts this project key (first site when the key is not listed)."""
+    sites = _JIRA_CFG.get("sites", {})
+    for site, keys in sites.items():
+        if project.upper() in keys:
+            return site
+    return next(iter(sites), "yourcompany.atlassian.net")
+
+JIRA_HOST = "https://" + _site_of("")  # set per --project in main()
 MAPPING_PATH = os.path.join(REPO_ROOT, "Clients", "Work", "linear_jira_status_mapping.json")
 
 TYPE_LABEL = {"Story": "Feature", "Task": "Task", "Bug": "Bug", "Improvement": "Improvement",
@@ -591,14 +628,15 @@ class Importer:
                 print("project", e["key"], "-> synced project", sp["url"])
                 continue
             if self.a.fill_synced:
-                # Guard (17 Nov 2026): on 26 Oct this branch made 28 duplicate "Example App:" projects because
+                # Guard (17 Nov 2026): this branch once made 28 duplicate epic projects because
                 # Linear's sync had not created the epic projects yet. Never create a project in --fill-synced mode.
                 print("project", e["key"], "-> SKIPPED, no synced project yet (run again after Linear's Jira sync)")
                 continue
             used = set()
             body = self.md_of(f.get("description"), e, used)
             content = (body + "\n\n" if body else "") + self.footer(e, None, None)
-            name = "%sEcom Solutions: %s" % (self.a.project_prefix, f["summary"])
+            squad = _JIRA_CFG.get("squads", {}).get(self.a.project.upper(), self.a.project.upper())
+            name = "%s%s: %s" % (self.a.project_prefix, squad, f["summary"])
             d = self.L.gql('mutation($i:ProjectCreateInput!){projectCreate(input:$i){success project{id url name}}}',
                            {"i": {"name": (name if len(name) <= 80 else name[:77] + "..."), "teamIds": [self.team_id], "content": content[:60000],
                                   "description": ("Imported from Jira %s" % e["key"])[:250]}})
@@ -914,6 +952,8 @@ def main():
     ap.add_argument("--approved", action="store_true", help="required for any write")
     ap.add_argument("--offline", action="store_true", help="dry run without calling Linear")
     a = ap.parse_args()
+    global JIRA_HOST
+    JIRA_HOST = "https://" + _site_of(a.project)
     if not a.dry_run and not a.approved:
         sys.exit("refusing to write without --approved")
     imp = Importer(a)

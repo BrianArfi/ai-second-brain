@@ -128,9 +128,10 @@
        -> <nav> trail for drill views; the LAST part is the current page and
        never renders as a link (href ignored there).
      Comp.jiraChip('ABC-123')  -> compact mono ticket chip, opens the right
-       Jira in a new tab. Prefix routing: ABC- / ABC- / ABC- ->
-       examplevendor.atlassian.net; MP-, ABC- and every other prefix ->
-       yourcompany.atlassian.net. Visually distinct from badges.
+       Jira in a new tab. Prefix routing: the project key picks the Atlassian
+       site from config/jira_projects.json (served by /api/jira-config, example
+       values until it loads); an unknown prefix goes to the first site.
+       Visually distinct from badges.
      Comp.taskRow({ticket:{id:'T-9', title:'OTO webhook retries',
                    priority:'P1', jira_key:'ABC-123', project:'Marketplace',
                    due:'2026-07-15', owner:'Teammate', status:'in_progress'},
@@ -453,8 +454,21 @@ const PROJECT_CAT = {
   'Example Program': 'cat-5', 'Work ID': 'cat-6', 'Ecommerce': 'cat-7', 'Other': 'cat-8',
 };
 
-/* Jira prefix routing: ExampleVendor boards vs Work's own instance */
-const EXAMPLEVENDOR_PREFIXES = ['ABC', 'ABC', 'ABC'];
+/* Jira prefix routing: project key -> Atlassian site. Starts with the example
+   values of config/jira_projects.json and is replaced by /api/jira-config. */
+const JIRA_SITES = {
+  'yourcompany.atlassian.net': ['ABC', 'DEF'],
+  'examplevendor.atlassian.net': ['GHI', 'JKL'],
+};
+function jiraSiteFor(prefix) {
+  for (const [site, keys] of Object.entries(window.JIRA_SITES_LIVE || JIRA_SITES)) {
+    if (keys.includes(prefix)) return site;
+  }
+  return null;
+}
+fetch('/api/jira-config').then(r => (r.ok ? r.json() : null)).then(c => {
+  if (c && c.sites) window.JIRA_SITES_LIVE = c.sites;
+}).catch(() => {});
 
 const Comp = {
   /* expansion default hook — app.js overrides via UI.isOpen(key, def) */
@@ -673,8 +687,7 @@ const Comp = {
     const k = String(key || '').trim().toUpperCase();
     if (!k) return '';
     const prefix = k.split('-')[0];
-    const host = EXAMPLEVENDOR_PREFIXES.includes(prefix)
-      ? 'examplevendor.atlassian.net' : 'yourcompany.atlassian.net';
+    const host = jiraSiteFor(prefix) || Object.keys(window.JIRA_SITES_LIVE || JIRA_SITES)[0];
     return `<a class="jira-chip" href="https://${host}/browse/${encodeURIComponent(k)}"` +
       ` target="_blank" rel="noopener" title="Open ${U.esc(k)} in Jira">${U.esc(k)}</a>`;
   },

@@ -134,10 +134,37 @@ def load_teams():
 
 TEAMS = load_teams()
 
+# Jira project config: config/jira_projects.json (gitignored), else the example file,
+# else the inline copy of the example values.
+_EXAMPLE_JIRA_PROJECTS = {
+    "sites": {"yourcompany.atlassian.net": ["ABC", "DEF"],
+              "examplevendor.atlassian.net": ["GHI", "JKL"]},
+    "portfolios": {"ABC": "portfolio-a", "DEF": "portfolio-b",
+                   "GHI": "portfolio-c", "JKL": "portfolio-c"},
+    "squads": {"ABC": "Squad One", "DEF": "Squad Two",
+               "GHI": "Squad Three", "JKL": "Squad Three"},
+}
+
+def _load_jira_projects():
+    root = os.path.dirname(os.path.abspath(__file__))
+    while not os.path.isdir(os.path.join(root, ".agent")):
+        parent = os.path.dirname(root)
+        if parent == root:
+            return _EXAMPLE_JIRA_PROJECTS
+        root = parent
+    for name in ("jira_projects.json", "jira_projects.example.json"):
+        try:
+            with open(os.path.join(root, "config", name), encoding="utf-8") as fh:
+                return json.load(fh)
+        except (OSError, ValueError):
+            continue
+    return _EXAMPLE_JIRA_PROJECTS
+
+_JIRA_CFG = _load_jira_projects()
 # Jira project keys already in this repo's namespace. A Linear team key that
 # collides with one of these makes `ABC-123` ambiguous between two systems, and
 # work_tree_link.py's JIRA_RE would claim it and link to Atlassian.
-JIRA_KEYS = {"MP", "ABC", "ABC", "ABC", "ABC"}
+JIRA_KEYS = {k for keys in _JIRA_CFG.get("sites", {}).values() for k in keys}
 
 def team_keys():
     return sorted((TEAMS or {}).get("teams", {}).keys())

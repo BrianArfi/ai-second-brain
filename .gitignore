@@ -89,3 +89,4 @@ dashboard/logs/
 
 # Rust build output if someone builds a tool outside the shared target dir.
 tools/harness-tools/target/
+config/jira_projects.json

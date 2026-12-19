@@ -365,6 +365,22 @@ JOB_RUN_MAP = {
 # ── token usage tracker (GET /api/token-usage) ──
 TOKEN_USAGE_PATH = BASE_DIR / 'journal' / 'state' / 'token_usage.json'
 WORK_HOURS_PATH = BASE_DIR / 'journal' / 'state' / 'work_hours.json'
+
+
+def load_jira_config():
+    """Jira sites, portfolios and squads: config/jira_projects.json, else the
+    example file, else the same example values inline."""
+    for name in ('jira_projects.json', 'jira_projects.example.json'):
+        try:
+            return json.loads((BASE_DIR / 'config' / name).read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            continue
+    return {'sites': {'yourcompany.atlassian.net': ['ABC', 'DEF'],
+                      'examplevendor.atlassian.net': ['GHI', 'JKL']},
+            'portfolios': {'ABC': 'portfolio-a', 'DEF': 'portfolio-b',
+                           'GHI': 'portfolio-c', 'JKL': 'portfolio-c'},
+            'squads': {'ABC': 'Squad One', 'DEF': 'Squad Two',
+                       'GHI': 'Squad Three', 'JKL': 'Squad Three'}}
 WORK_HOURS_REFRESH_SECS = 15 * 60  # auto-sweep when the state file is older than this
 TOKEN_TRACKER_SCRIPT = BASE_DIR / '.agent' / 'skills' / 'token-tracker' / 'scripts' / 'token_usage.py'
 TOKEN_TRACKER_LOG = BASE_DIR / '.agent' / 'skills' / 'token-tracker' / 'token_tracker_cron.log'
@@ -1331,10 +1347,8 @@ PROJECT_PATH_MAP = {
     'marketplace cms':    'Work/Marketplace',
     'marketplace':        'Work/Marketplace',
     'example program':          'Work/Example Program',
-    'Example App':       'Work/Example App',
-    'b2c':                'Work/Example App',
+    'example app':        'Work/Example App',
     'seller portal':      'Work/Seller Portal',
-    'Example App':     'Work/Ecommerce',
     'ecommerce':          'Work/Ecommerce',
     'pim':                'Work/PIM',
     'work id':           'Work/Work ID',
@@ -1580,6 +1594,8 @@ class DashboardHandler(SimpleHTTPRequestHandler):
             self._handle_get_token_efficiency()
         elif self.path == '/api/work-hours':
             self._handle_get_work_hours()
+        elif self.path.split('?')[0] == '/api/jira-config':
+            self._send_json(200, json.dumps(load_jira_config()))
         elif self.path == '/api/inbox':
             self._handle_get_inbox()
         elif self.path == '/api/briefing':
@@ -3986,7 +4002,7 @@ class DashboardHandler(SimpleHTTPRequestHandler):
         JSON ledgers (commitments COM-*, waiting_on WAIT-*, decisions DEC-*).
         Matches an exact/prefix ID first, then free-text across the item's
         text/what/title/owner/to/project/notes. A Jira-style key that isn't a
-        ledger item (ABC-/ABC-/ABC-/ABC-/MP-…) resolves to a Work Jira browse
+        ledger item (a key from config/jira_projects.json) resolves to a Work Jira browse
         deep-link so any ticket ID typed in the box goes somewhere useful.
         Read-only, best-effort: a missing/broken ledger file is skipped, never
         fatal."""
@@ -4140,8 +4156,11 @@ class DashboardHandler(SimpleHTTPRequestHandler):
                 m = None
             if m and not any(r['id'].lower() == ql for r in results):
                 key = f'{m.group(1).upper()}-{m.group(2)}'
+                sites = load_jira_config().get('sites', {})
+                site = next((s for s, keys in sites.items() if m.group(1).upper() in keys),
+                            next(iter(sites), 'yourcompany.atlassian.net'))
                 jira = {'key': key,
-                        'url': f'https://yourcompany.atlassian.net/browse/{key}'}
+                        'url': f'https://{site}/browse/{key}'}
 
             self._send_json(200, json.dumps({'query': q, 'results': results, 'jira': jira},
                                             ensure_ascii=False))

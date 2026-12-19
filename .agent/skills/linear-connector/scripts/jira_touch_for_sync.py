@@ -4,9 +4,9 @@ Linear's bi-directional Jira sync only takes an existing Jira issue after the is
 Jira. This script adds and removes a throwaway label `linear-sync` on each open issue (two PUTs,
 notifyUsers=false), so the webhook fires and nothing stays behind.
 
-    python3 jira_touch_for_sync.py --project ABC --limit 5                 # dry run (default): prints the plan
-    python3 jira_touch_for_sync.py --project ABC --keys ABC-123 --approved   # really writes
-    python3 jira_touch_for_sync.py --project ABC --verify --team ZZT         # which touched keys have no Linear issue yet
+    python3 jira_touch_for_sync.py --project GHI --limit 5                 # dry run (default): prints the plan
+    python3 jira_touch_for_sync.py --project GHI --keys ABC-123 --approved   # really writes
+    python3 jira_touch_for_sync.py --project GHI --verify --team ZZT         # which touched keys have no Linear issue yet
 
 Rules: dry run is the default; any write needs --approved. About 3 issues per second, retry on 429.
 State (resumable): _temp/linmig/touch_<PROJECT>.json. A touched key is skipped on a rerun.
@@ -27,7 +27,44 @@ except Exception:
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(HERE, "..", "..", "..", ".."))
 sys.path.insert(0, os.path.join(REPO_ROOT, ".agent", "skills", "jira-connector", "scripts"))
-DOMAIN = "examplevendor.atlassian.net"
+
+# Jira project config: config/jira_projects.json (gitignored), else the example file,
+# else the inline copy of the example values.
+_EXAMPLE_JIRA_PROJECTS = {
+    "sites": {"yourcompany.atlassian.net": ["ABC", "DEF"],
+              "examplevendor.atlassian.net": ["GHI", "JKL"]},
+    "portfolios": {"ABC": "portfolio-a", "DEF": "portfolio-b",
+                   "GHI": "portfolio-c", "JKL": "portfolio-c"},
+    "squads": {"ABC": "Squad One", "DEF": "Squad Two",
+               "GHI": "Squad Three", "JKL": "Squad Three"},
+}
+
+def _load_jira_projects():
+    root = os.path.dirname(os.path.abspath(__file__))
+    while not os.path.isdir(os.path.join(root, ".agent")):
+        parent = os.path.dirname(root)
+        if parent == root:
+            return _EXAMPLE_JIRA_PROJECTS
+        root = parent
+    for name in ("jira_projects.json", "jira_projects.example.json"):
+        try:
+            with open(os.path.join(root, "config", name), encoding="utf-8") as fh:
+                return json.load(fh)
+        except (OSError, ValueError):
+            continue
+    return _EXAMPLE_JIRA_PROJECTS
+
+_JIRA_CFG = _load_jira_projects()
+
+def _site_of(project):
+    """Jira site that hosts this project key (first site when the key is not listed)."""
+    sites = _JIRA_CFG.get("sites", {})
+    for site, keys in sites.items():
+        if project.upper() in keys:
+            return site
+    return next(iter(sites), "yourcompany.atlassian.net")
+
+DOMAIN = _site_of("")  # set per --project in main()
 LABEL = "linear-sync"
 INTERVAL = 0.34  # about 3 issues per second
 
@@ -92,6 +129,8 @@ def main():
     ap.add_argument("--team", default="", help="Linear team key for --verify")
     ap.add_argument("--state", default="")
     a = ap.parse_args()
+    global DOMAIN
+    DOMAIN = _site_of(a.project)
 
     state_path = a.state or os.path.join(REPO_ROOT, "_temp", "linmig", "touch_%s.json" % a.project)
     state = {"project": a.project, "touched": {}, "errors": {}}

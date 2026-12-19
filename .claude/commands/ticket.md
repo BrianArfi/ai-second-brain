@@ -12,7 +12,7 @@ for the old-world Marketplace board until that board is archived, so both run in
 work tree carries tickets from both.
 
 - New Work work -> Linear, [`linear-connector`](../../.agent/skills/linear-connector/SKILL.md)
-- Existing `MP-`, `ABC-`, `ABC-`, `ABC-`, `ABC-` key -> Jira, [`jira-connector`](../../.agent/skills/jira-connector/SKILL.md). The issue key determines the site.
+- Existing key from your Jira projects (set in `config/jira_projects.json`) -> Jira, [`jira-connector`](../../.agent/skills/jira-connector/SKILL.md). The issue key determines the site.
 
 Never use the Atlassian MCP for writes. It takes a raw cloudId and has no approval gate.
 

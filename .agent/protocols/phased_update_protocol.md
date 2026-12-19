@@ -16,7 +16,7 @@ The agent MUST NOT perform all steps in a single turn. Instead, proceed step-by-
 ### 2. Step 2: Summarize (Synthesis)
 *   **Action**: Analyze the harvested raw data and synthesize it into a clean, human-readable draft review of recent events and changes. **Read the JSON sidecar (`_temp/harvest_[mode]_[date].json`) for synthesis -- it is a compact structured format (sections: slack, jira, calendar, todo_p0, files, fathom) that avoids re-reading the full 100-180 KB markdown dump. Fall back to the markdown output file only if the JSON is missing.**
 *   **Fresh status before the summary (the owner, 3 Dec 2026)**: every item the summary names as open, new or waiting gets its status checked in the same turn: `python3 .agent/scripts/status_claim_check.py <ids>` for COM-/WAIT-/DEC- ids, and a re-read of the Slack thread when there is no id. The harvest is a snapshot and goes stale within the hour. Items that closed go under "Moved", never under "New".
-*   **Delivery**: Present a draft summary of the facts (e.g., "Teammate posted X about the B2C App Store registration, 2 new meeting notes were added, 52 active tickets in ABC").
+*   **Delivery**: Present a draft summary of the facts (e.g., "Teammate posted X about the vendor onboarding, 2 new meeting notes were added, 52 active tickets in project ABC").
 *   **User Gate**: Present the draft summary and ask the user if anything is missing or incorrect before moving to prioritization.
 
 ### 3. Step 3: Prioritize (Anti-Recency Guardrail)

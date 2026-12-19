@@ -31,7 +31,7 @@ import sys
 BASE = os.environ.get('PSB_DASHBOARD_BASE', 'http://localhost:3737').rstrip('/')
 
 # The three local ledgers. External tracker keys are NOT included: Jira keys
-# (MP-, ABC-, ABC-, ABC-, ABC-) belong to an Atlassian instance and Linear
+# (your project keys, set in config/jira_projects.json) belong to an Atlassian instance and Linear
 # identifiers (a team key followed by a number) belong to
 # linear.app/yourcompany. Linkifying either here would send the owner to the
 # wrong system. Their homes are jql_url()/the Linear issue URL in

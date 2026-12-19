@@ -34,6 +34,26 @@ sys.path.insert(0, os.path.join(BASE, ".agent", "scripts"))
 from work_tree import UNFILED, load_alias, node_index, suggest, walk  # noqa: E402
 
 STATE = os.path.join(BASE, "journal", "state")
+
+def _jira_cfg():
+    """Jira keys, sites and portfolios: config/jira_projects.json, else the example file, else inline example values."""
+    base = BASE
+    for name in ('jira_projects.json', 'jira_projects.example.json'):
+        try:
+            with open(os.path.join(base, 'config', name), encoding='utf-8') as fh:
+                return json.load(fh)
+        except (OSError, ValueError):
+            continue
+    return {'sites': {'yourcompany.atlassian.net': ['ABC', 'DEF'], 'examplevendor.atlassian.net': ['GHI', 'JKL']},
+            'portfolios': {'ABC': 'portfolio-a', 'DEF': 'portfolio-b', 'GHI': 'portfolio-c', 'JKL': 'portfolio-c'}}
+
+
+_JIRA = _jira_cfg()
+JIRA_SITE = {k: site for site, keys in _JIRA.get('sites', {}).items() for k in keys}
+JIRA_PORTFOLIO = _JIRA.get('portfolios', {})
+# Longest key first so a key that starts with another key is tested before it.
+JIRA_KEYS = sorted(JIRA_SITE, key=len, reverse=True)
+JIRA_ALT = '|'.join(re.escape(k) for k in JIRA_KEYS)
 TRIAGE = os.path.join(STATE, "work_tree_triage.json")
 
 LEDGERS = {
@@ -42,7 +62,7 @@ LEDGERS = {
     "waiting_on": {"file": "waiting_on.json", "text": ("what", "owner")},
 }
 
-JIRA_RE = re.compile(r"\b(MP|ABC|ABC|ABC|ABC)-\d+\b")
+JIRA_RE = re.compile(r"\b(" + JIRA_ALT + r")-\d+\b")
 
 # Labels too generic to file on. "Drop 2" appears in half the Example Program records
 # and identifies a node only in combination with something else.
@@ -143,9 +163,9 @@ def score_record(text, idx, terms, initiative_id, alias, by_record, by_jira, rid
         hits.append((0.80, alias["map"][initiative_id], f"alias:{initiative_id}"))
 
     # Curated phrase table: the project strings and client names people actually
-    # write ("ExampleCo", "Example App", "Aseel") rather than the node's own label.
+    # write ("ExampleCo", "ExampleApp", "Aseel") rather than the node's own label.
     # These outrank generic label matches, because a record tagged project
-    # "Example App" that happens to mention storefront belongs to B2C, and
+    # "ExampleApp" that happens to mention storefront belongs to that app, and
     # letting the incidental mention tie the curated tag sends it to triage for
     # no reason.
     for phrase, nid in (alias.get("terms") or {}).items():

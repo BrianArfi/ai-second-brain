@@ -9,7 +9,7 @@
        pasted into a briefing, a report, or a chat reply lands on the definition
        of the item rather than on a search box.
 
-   A bare Jira-style key (ABC-123, ABC-…, ABC-…, ABC-…) also offers a Work Jira
+   A bare Jira-style key (ABC-123, DEF-…, GHI-…) also offers a Work Jira
    browse deep-link; COM-/WAIT-/DEC- never do, those are local records.
    Read-only: /api/ledger-find never mutates.
    Shortcuts: `/` or Ctrl/Cmd+K focus the box; Enter searches now; Esc blurs. */

@@ -18,10 +18,11 @@ This custom skill provides direct integration with Jira Software across multiple
 
 The credentials for Jira are stored in the active Atlassian credentials in the workspace (`credentials.json` or environment variables).
 
-- **Instance A**: `examplevendor.atlassian.net` (ABC, ABC, ABC)
-- **Instance B**: `yourcompany.atlassian.net` (MP, ABC)
+- **Config**: project keys, sites, portfolios and squads live in `config/jira_projects.json` (gitignored). Copy `config/jira_projects.example.json` and put your own keys in. If both files are missing, the scripts fall back to the example values.
+- **Example site A**: `yourcompany.atlassian.net` (ABC, DEF), the first site in the config, treated as company-managed.
+- **Example site B**: `examplevendor.atlassian.net` (GHI, JKL)
 
-5. **Portfolio-scoped sprint status**: each board belongs to exactly one of the owner's four portfolios, so `PORTFOLIO_BOARDS` is the mechanical portfolio boundary (`marketplace`->MP, `platform`->ABC, `b2c`->ABC, `Example App`->ABC+ABC). Never mix boards across portfolios in one review.
+5. **Portfolio-scoped sprint status**: each project key belongs to exactly one portfolio, so `PORTFOLIO_BOARDS` (built from the `portfolios` map in the config) is the mechanical portfolio boundary (for example `portfolio-a`->ABC, `portfolio-c`->GHI+JKL). Board ids are looked up from the agile API by project key. Never mix boards across portfolios in one review.
 
 ## Usage
 
@@ -32,7 +33,7 @@ python .agent/skills/jira-connector/scripts/jira_client.py daily-digest
 
 # active-sprint snapshot for ONE portfolio, as JSON (used by premeeting-cards)
 python .agent/skills/jira-connector/scripts/jira_client.py sprint-status \
-    --portfolio marketplace --stale-before 2026-07-21
+    --portfolio portfolio-a --stale-before 2026-07-21
 ```
 
 `sprint-status` returns per board: sprint name + end date, total/done/open counts,
@@ -47,14 +48,16 @@ issue key**, so `--domain` is only for a key this map does not know:
 
 | Prefix | Site |
 | :--- | :--- |
-| `MP`, `ABC` | `yourcompany.atlassian.net` |
-| `ABC`, `ABC`, `ABC` | `examplevendor.atlassian.net` |
+| `ABC`, `DEF` | `yourcompany.atlassian.net` |
+| `GHI`, `JKL` | `examplevendor.atlassian.net` |
 
-**Creating on ABC: the service token is rejected.** On 1 Sep 2026 `create-issue --project ABC` returned
+The table above shows the example config. Your own keys come from `config/jira_projects.json`.
+
+**Creating can be rejected for a service token.** On some projects `create-issue` returns
 400 "The target project doesn't exist or you don't have permission to create issues in it," while the same
-account reads ABC fine and `Task` is a valid type there. So it is a create permission on the token, not a bad
-payload. Until that token is fixed, create through the owner's own Atlassian account with
-`mcp__claude_ai_Atlassian__createJiraIssue` (`cloudId: yourcompany.atlassian.net`, `contentFormat: markdown`,
+account reads the project fine and the issue type is valid there. That is a create permission on the token, not a bad
+payload. Until the token is fixed, create through the owner's own Atlassian account with
+`mcp__claude_ai_Atlassian__createJiraIssue` (`cloudId: <your site>`, `contentFormat: markdown`,
 priority through `additional_fields`). That route also files the ticket as the owner rather than as a service user.
 Reads, comments and transitions through the script are unaffected.
 

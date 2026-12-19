@@ -168,9 +168,9 @@ window.Tabs = window.Tabs || {};
       </select>
       <select id="work-new-project" aria-label="project">
         <option>Marketplace</option>
-        <option>Platform</option>
-        <option>Example App</option>
-        <option>Example App</option>
+        <option>Project A</option>
+        <option>Project B</option>
+        <option>Project C</option>
         <option>Other</option>
       </select>
       <select id="work-new-initiative" aria-label="initiative">${initOptions}</select>
@@ -390,9 +390,9 @@ window.Tabs = window.Tabs || {};
   const WT_LEDGER_RE = /^(WAIT|COM|DEC|CR)-\d+$/;
   function wtRefUrl(ref) {
     if (WT_LEDGER_RE.test(ref)) return null;
-    if (/^(MP|ABC)-\d+$/.test(ref)) return `https://yourcompany.atlassian.net/browse/${ref}`;
-    if (/^(ABC|ABC|ABC)-\d+$/.test(ref)) return `https://examplevendor.atlassian.net/browse/${ref}`;
-    return null;
+    const m = /^([A-Z][A-Z0-9]*)-\d+$/.exec(ref);
+    const site = m && jiraSiteFor(m[1]); // from config/jira_projects.json via components.js
+    return site ? `https://${site}/browse/${ref}` : null;
   }
 
   function wtRefChips(refs) {
