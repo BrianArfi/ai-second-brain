@@ -60,7 +60,7 @@ The 3 noise rows left are human summaries in the FYI notes ("Alex thanks in #f-t
 
 **Live run, 20:34 WIB** (all sources except Linear): 374 messages became 164 conversations. 3 closed because you had already answered, 63 filtered by rule, 28 moved to Older, 70 went to the label pass. Haiku labelled 32 actionable (3 blocking, 19 decision, 10 reply), 26 FYI, 12 noise. Reading the 32 by hand, about 3 are not asks (YourManager "Yes in", Teammate's forwarded event invite, Teammate's "updates are in the sheet"), so noise in the actionable list is about 10%, at the target line. A fourth ("Thannnnk yoooou") is now caught by the rules.
 
-**The six thread items the ledger missed:** Sam (#temp-work-x-examplevendor-b), Teammate (DM) and Teammate's Q3 recap question (DM) surface as actionable. Teammate (#proj-b2c-whatsapp-otp) surfaces as FYI, the same label the hand pass gave it. Teammate (#newbiz-exampleclient-g-2026) and Teammate's SACO date closed correctly: you replied in both threads this afternoon. Teammate (#work-seller-portal) was labelled noise by haiku where the hand pass said FYI; the label prompt now says a teammate's status update is FYI. That fix is not yet re-measured.
+**The six thread items the ledger missed:** Sam (#temp-work-x-examplevendor-b), Teammate (DM) and Teammate's Q3 recap question (DM) surface as actionable. Teammate (#proj-b2c-whatsapp-otp) surfaces as FYI, the same label the hand pass gave it. Teammate (#newbiz-exampleclient-g-2026) and Teammate's client date closed correctly: you replied in both threads this afternoon. Teammate (#work-seller-portal) was labelled noise by haiku where the hand pass said FYI; the label prompt now says a teammate's status update is FYI. That fix is not yet re-measured.
 
 ## Fix pass, 30 Sep 2026
 

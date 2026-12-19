@@ -66,7 +66,7 @@ JIRA_RE = re.compile(r"\b(" + JIRA_ALT + r")-\d+\b")
 
 # Labels too generic to file on. "Drop 2" appears in half the Example Program records
 # and identifies a node only in combination with something else.
-STOPWORDS = {"drop 1", "drop 2", "drop 3", "old world", "new world", "phase 1",
+STOPWORDS = {"drop 1", "drop 2", "drop 3", "phase 1",
              "phase 2", "uat and demo", "other", "misc", "general", "platform",
              "marketplace", "example app", "commerce suite"}
 

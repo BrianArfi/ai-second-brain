@@ -40,8 +40,8 @@ Before naming a specific service, repo, or stack in the draft, check it against 
    | **Work Fulfillment Service** | **yes, intended to open externally** | **required** |
    | **Storefront Analytics** | **yes, tenant-facing query API** | **required** |
    | OMS Refund Flow | no, Work CS and admin tooling | none |
-   | OMS Order Batch Processing | no, Rewards Portal | none |
-   | Redemption Status via OMS | no, Rewards Portal and storefront | none |
+   | OMS Order Batch Processing | no, Example Portal | none |
+   | Redemption Status via OMS | no, Example Portal and storefront | none |
    | B2C Tax and Delivery Fee Display | no, backend to Work's own frontend | none |
 
    Why this is spelled out: on 30 Jul 2026 the block was added to four internal OMS documents on a literal reading of "exposes an API", and had to be reverted. Judge the consumer first, and ask whether it is meant to open externally.
@@ -64,14 +64,14 @@ Before naming a specific service, repo, or stack in the draft, check it against 
 6. After the owner approves, publish with the one command that does convert + diagram embed + format pass + share + restrict-last + verify, in the only order that works:
    `bash scripts/publish_prd.sh --file <path> --title "PRD: ..." [--share Teammate@examplevendor.com]`
    To revise an existing doc, pass `--id <DOC_ID>` instead of `--title`. Never hand-run the individual steps: doing so is how docs shipped as walls of text and one was left publicly shared (16-17 Jul 2026).
-7. **New world only:** register in the Master Product List: `python3 .agent/skills/master-product-list/register_prd.py`
+7. **New platform only:** register in the Master Product List: `python3 .agent/skills/master-product-list/register_prd.py`
 
-   **The MPL covers the new world and nothing else** (confirmed by the owner, 14 Aug 2026). Its components are the Commerce Suite and Example App build: PIM, E-commerce Core, OMS, Front-end Builder, Seller Portal, TMS, Mixed Payment, Promo Engine, Search, Recommendation, Monetization, Fulfillment Service.
+   **The MPL covers the new platform and nothing else** (confirmed by the owner, 14 Aug 2026). Its components are the Commerce Suite and Example App build: PIM, E-commerce Core, OMS, Front-end Builder, Seller Portal, TMS, Mixed Payment, Promo Engine, Search, Recommendation, Monetization, Fulfillment Service.
 
-   An **old world** PRD does not go in it and is not missing anything by staying out. Old world is the revenue-today stack delivered by the Marketplace team under Teammate and the Platform team under Teammate: Example Program, ExampleClient, ExampleClient, ExampleClient C, ExampleClient D, ExampleClient E, ExampleClient B, the marketplace admin portal, and the Client Portal. Filing one of those under a new world component to make it look tracked is worse than leaving it out, because it lands under the wrong owner and never surfaces again. Its tracking home is the work-tree node plus the ledger record, which every PRD already gets.
+   A **legacy** PRD does not go in it and is not missing anything by staying out. Legacy is the revenue-today stack delivered by the Marketplace team under Teammate and the Platform team under Teammate: Example Program, ExampleClient, ExampleClient, ExampleClient C, ExampleClient D, ExampleClient E, ExampleClient B, the marketplace admin portal, and the Client Portal. Filing one of those under a new platform component to make it look tracked is worse than leaving it out, because it lands under the wrong owner and never surfaces again. Its tracking home is the work-tree node plus the ledger record, which every PRD already gets.
 
-   If you cannot tell which world a PRD belongs to, ask the owner rather than registering it.
-8. New world only, and only after step 7: link the Doc URL to the spreadsheet: `python3 .agent/skills/work-link-sync/link_sync.py`
+   If you cannot tell which side a PRD belongs to, ask the owner rather than registering it.
+8. New platform only, and only after step 7: link the Doc URL to the spreadsheet: `python3 .agent/skills/work-link-sync/link_sync.py`
 8b. **Decisions and impact (rules 12, 23):** every call in the Decision log section also goes to `decision_log.py` with its `DEC-` id. At launch, add a commitment due 30 days later to fill section 12 (Impact). A revision edits the Doc down (rule 19); a changed problem or segment means a new PRD and a "Superseded by" banner on the old one (rule 20).
 9. Confirm with the file ID + Drive link (Drive Operation Verification - no ID returned means the operation FAILED).
 
