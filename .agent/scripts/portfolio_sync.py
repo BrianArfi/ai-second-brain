@@ -149,7 +149,7 @@ def sync_initiative(init, evidence, breached_inits):
 def narrative_prompt(init, evidence):
     """Ask ONLY for the blocker clause. The human/base sentence is never sent for
     rewriting, so the model has no opportunity to erode it -- an earlier version asked
-    for a full rewrite and quietly dropped live context ("ExampleClient go-live gated image CR")
+    for a full rewrite and quietly dropped live context ("ExampleBank go-live gated image CR")
     that no evidence had resolved."""
     lines = [
         "You summarise what an initiative is currently waiting on, in one clause.",

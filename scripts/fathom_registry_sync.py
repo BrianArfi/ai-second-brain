@@ -198,7 +198,7 @@ def classify(all_emails, title, desc=""):
                 elif "ExampleProgram" in title_l or "exampleco" in title_l: project = "Example Program"
                 elif "platform" in title_l: project = "Platform"
                 elif "pim" in title_l: project = "Example App"
-                elif "catalog" in title_l or "ecom" in title_l: project = "Example App"
+                elif "catalog" in title_l or "ecom" in title_l: project = "Commerce Suite"
             return client, project
     if any(PERSONAL_EMAIL in email for email in all_emails):
         for kw in PROJECT_KEYWORDS:

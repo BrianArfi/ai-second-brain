@@ -29,7 +29,7 @@ def check_issue_title(title):
         out.append("Title must be 80 characters or fewer.")
     if re.search(r"\b[A-Z]{2,6}-\d+\b", title or ""):
         out.append("No ticket number in the title.")
-    if re.match(r"^(example program|exampleprogram|stc|sab|exampleco)\s*[:\-]", (title or ""), re.I):
+    if re.match(r"^(example program|exampleprogram|examplebank|exampleco)\s*[:\-]", (title or ""), re.I):
         out.append("No client prefix in the title. Use the Client label.")
     return out
 

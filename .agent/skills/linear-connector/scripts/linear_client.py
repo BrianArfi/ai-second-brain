@@ -578,7 +578,7 @@ def write_teams_json(portfolio_map=None):
             } for t in teams
         },
         "portfolios": prev_ports or {
-            "marketplace": [], "platform": [], "b2c": [], "Example App": [],
+            "marketplace": [], "platform": [], "b2c": [], "commerce-suite": [],
         },
     }
     with open(TEAMS_PATH, "w") as fh:

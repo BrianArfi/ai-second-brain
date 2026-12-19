@@ -113,7 +113,7 @@ def main():
         'Hide Customer Details Before Order Acceptance',
         'AWB Upload: Support Image Files',
         'Self-Managed Delivery: Automated Status via Estimated Time',
-        'Admin LiveOps: Show Courier & Tracking Info',
+        'Admin Operations: Show Courier & Tracking Info',
         'Tenant-Specific Last-Mile Logistics',
         'Order Export Enhancements',
         'Order Cancellation Logic',
@@ -138,7 +138,7 @@ def main():
         l2  = norm(r[2])
         l3  = norm(r[3])
 
-        if l0 == 'Example App' and l1 == 'PIM' and l2 == pim_catalog_l2:
+        if l0 == 'Commerce Suite' and l1 == 'PIM' and l2 == pim_catalog_l2:
             group_pim_catalog.append(raw)
         elif l0 == 'Seller Portal' and l1 == 'Product Upload & PIM Integration' and l2 == prod_upload_l2:
             group_prod_upload.append(raw)

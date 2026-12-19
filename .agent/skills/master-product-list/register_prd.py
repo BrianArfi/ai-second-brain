@@ -73,7 +73,7 @@ def update_markdown(component, feature, details, version, status, prd_url, prd_t
 
     # Row patterns must be line-anchored with [^\n], never `.*?` under re.DOTALL.
     # With DOTALL, `\|.*?\|` matched only the FIRST cell of the first row, so
-    # table_content captured a truncated prefix like "| **ExampleClient Image Export** |".
+    # table_content captured a truncated prefix like "| **ExampleBank Image Export** |".
     # The write-back then appended the new row after that prefix and orphaned the
     # rest of the original row onto its own line. Every registration corrupted one
     # more row that way. Repaired 11 Sep 2026, after three rows in the E-commerce

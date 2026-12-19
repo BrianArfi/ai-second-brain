@@ -68,7 +68,7 @@ JIRA_RE = re.compile(r"\b(" + JIRA_ALT + r")-\d+\b")
 # and identifies a node only in combination with something else.
 STOPWORDS = {"drop 1", "drop 2", "drop 3", "old world", "new world", "phase 1",
              "phase 2", "uat and demo", "other", "misc", "general", "platform",
-             "marketplace", "Example App", "Example App"}
+             "marketplace", "example app", "commerce suite"}
 
 AUTO_THRESHOLD = 0.75
 
@@ -177,7 +177,7 @@ def score_record(text, idx, terms, initiative_id, alias, by_record, by_jira, rid
                else phrase in text)
         if hit:
             # Grade by phrase length so a record matching both "oms" and
-            # "Example App" files under the more specific of the two instead
+            # "example app" files under the more specific of the two instead
             # of tying and falling to triage.
             hits.append((min(0.89, 0.80 + 0.006 * len(phrase)), nid, f"term:{phrase}"))
 

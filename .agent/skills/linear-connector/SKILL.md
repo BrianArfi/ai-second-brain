@@ -34,7 +34,7 @@ from team keys (`ENG-123`), and this repo did not know Work's until discovery
 ran. Two things the write step reports and the owner has to resolve:
 
 - **Jira key collisions.** A Linear team keyed with any Jira project key from `config/jira_projects.json` (for example `ABC` or `GHI` in the example file) makes an identifier ambiguous between two systems, and `work_tree_link.py`'s `JIRA_RE` would claim it and link to Atlassian. Reported as `jira_key_collisions`.
-- **Portfolio assignment.** `portfolios` starts empty on purpose. Each team belongs to exactly one of the owner's four portfolios, the same mechanical boundary as `PORTFOLIO_BOARDS` in the Jira connector, and filing a team under the wrong one silently mixes portfolios in a review.
+- **Portfolio assignment.** `portfolios` starts empty on purpose. Each team belongs to exactly one of the owner's portfolios, the same mechanical boundary as `PORTFOLIO_BOARDS` in the Jira connector, and filing a team under the wrong one silently mixes portfolios in a review.
 
 ## Usage
 

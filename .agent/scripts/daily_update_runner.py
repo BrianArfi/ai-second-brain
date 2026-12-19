@@ -670,7 +670,7 @@ def _main_logic(mode, dry_run=False):
     else:
         print("[5a] Slack: listing Work channels (DAILY_SLACK_SKIM=1)...", flush=True)
     if slack_skim and dry_run:
-        out = "- work-product (ID: DRY001)\n- b2c-superapp (ID: DRY002)\n- marketplace-general (ID: DRY003)"
+        out = "- work-product (ID: DRY001)\n- example-app (ID: DRY002)\n- marketplace-general (ID: DRY003)"
         print(f"  ▸ Work Slack Channels... [DRY-RUN]", flush=True)
     elif slack_skim:
         out = run_step("Work Slack Channels", [

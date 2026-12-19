@@ -21,7 +21,7 @@ SHEET_NAME = 'Master Product List & Breakdown (MECE)'
 # Label = the exact text currently in column B (must not change visually)
 
 COMPONENT_MASTER_DOC = {
-    # ── Example App ──────────────────────────────────────────────────────────
+    # ── Commerce Suite ──────────────────────────────────────────────────────────
     'PIM': (
         'https://docs.google.com/document/d/<YOUR_DRIVE_ID>/edit?usp=drivesdk',
         'PIM'

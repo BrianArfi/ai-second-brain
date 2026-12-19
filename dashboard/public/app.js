@@ -193,12 +193,12 @@ function updateChrome() {
 function projCat(project) {
   const p = (project || '').toLowerCase();
   if (p.includes('marketplace')) return 'cat-1';
-  if (p.includes('b2c') || p.includes('superapp') || p.includes('super app')) return 'cat-2';
+  if (p.includes('b2c') || p.includes('example app')) return 'cat-2';
   if (p.includes('pim')) return 'cat-3';
   if (p.includes('seller')) return 'cat-4';
   if (p.includes('ExampleProgram') || p.includes('exampleco')) return 'cat-5';
   if (p.includes('work id')) return 'cat-6';
-  if (p.includes('ecom')) return 'cat-7';
+  if (p.includes('ecom') || p.includes('commerce suite')) return 'cat-7';
   return 'cat-8';
 }
 window.projCat = projCat;   // Stage 2 tabs reuse the same project→slot map

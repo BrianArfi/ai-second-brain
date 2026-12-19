@@ -6,7 +6,7 @@ Why this exists
 `waiting_on.json` and `commitments.json` carried no reliable portfolio field, so
 `premeeting_cards.py` fell back to joining open items on ATTENDEE. Every meeting
 with a wide invite therefore inherited every open item those attendees owed,
-regardless of which of the owner's four portfolios the work actually sat in. A
+regardless of which of the owner's portfolios the work actually sat in. A
 sprint review for one portfolio ended up carrying other portfolios'
 items purely because Teammate and Teammate were in the room.
 
@@ -60,8 +60,8 @@ PORTFOLIO_PATH = os.path.join(BASE_DIR, 'journal', 'state', 'portfolio.json')
 COMMITMENTS_PATH = os.path.join(BASE_DIR, 'journal', 'state', 'commitments.json')
 WAITING_ON_PATH = os.path.join(BASE_DIR, 'journal', 'state', 'waiting_on.json')
 
-VALID = ('marketplace', 'platform', 'b2c', 'Example App', 'unknown') + tuple(
-    p for p in dict.fromkeys(JIRA_PORTFOLIO.values()) if p not in ('marketplace', 'platform', 'b2c', 'Example App'))
+VALID = ('marketplace', 'platform', 'b2c', 'commerce-suite', 'unknown') + tuple(
+    p for p in dict.fromkeys(JIRA_PORTFOLIO.values()) if p not in ('marketplace', 'platform', 'b2c', 'commerce-suite'))
 
 # Curated aliases for work that has no initiative entry in portfolio.json yet
 # (ExampleClient is the live example: greenfield, built by the Marketplace squad,
@@ -71,24 +71,24 @@ ALIASES = {
     'marketplace': [
         'entertainer', 'example program', 'exampleprogram', 'al-ExampleProgram', 'exampleco',
         'buy box', 'buybox', 'ExampleFeature', 'apple store', 'ExampleClient', 'ExampleClient',
-        'mastercard', 'mcm', 'ExampleClient', 'agora', 'demo marketplace', 'saib',
+        'mastercard', 'exampleclient b', 'people suite', 'agora', 'demo marketplace', 'examplebank b',
         'earn model', 'cashback', 'catalog approval', 'storefront ranking',
         'here maps', 'here map',
     ],
     'platform': [
         'ExampleVendor', 'stc', 'Example Catalogue', 'online catalog',
-        'merchandise service', 'merchandise api', 'sab ', 'payout',
+        'merchandise service', 'merchandise api', 'examplebank ', 'payout',
         'points exchange', 'sms gateway', 'msg-91', 'twilio', 'ExampleClient',
         'ExampleClient', 'ExampleClient', 'ExampleVendor', 'awb', 'spl', 'Teammate',
         'notification hub', 'devops', 'selective inventory',
     ],
     'b2c': [
-        'b2c', 'superapp', 'super app', 'ExampleClient', 'ExampleClient',
+        'b2c', 'example app', 'ExampleClient', 'ExampleClient',
         'app store launch', 'play store', 'react native', 'mobile app',
         'ExampleClient', 'card-connect', 'ExampleClient', 'ExampleVendor', 'in-app',
     ],
-    'Example App': [
-        'seller portal', 'redemption api', 'storefront analytics', 'oms',
+    'commerce-suite': [
+        'commerce suite', 'seller portal', 'redemption api', 'storefront analytics', 'oms',
         'order management', 'pim', 'tms', 'promo engine', 'mixed payment',
         'ExampleClient', 'ecommerce core', 'e-commerce core', 'ecomm core',
         'ecommcore', 'front-end builder', 'product information management',
@@ -101,7 +101,7 @@ WORD_ALIASES = {
     # Example: a short vendor name that belongs to one portfolio even though
     # journal/state/portfolio.json may file it elsewhere. Confirm the owner in a
     # primary source before adding an entry here.
-    'Example App': [r'\boto\b'],
+    'commerce-suite': [r'\boto\b'],
 }
 
 # Jira project keys are an authoritative portfolio signal: each board belongs to
@@ -116,7 +116,7 @@ TICKET_PREFIXES = [(k + '-', JIRA_PORTFOLIO[k])
 
 # "Storefront" names TWO different things and the word alone resolves nothing:
 #   - One portfolio owns the client-facing storefront INSTANCES (ExampleCo/Example Program,
-#     ExampleClient, ExampleClient, ExampleClient ...) -- the running shops.
+#     ExampleClient, ExampleClient B, People Suite ...) -- the running shops.
 #   - Another portfolio owns the storefront PRODUCT (Front-end Builder +
 #     Template, Storefront API, Storefront Analytics) -- the thing instances are
 #     built with.
@@ -124,8 +124,8 @@ TICKET_PREFIXES = [(k + '-', JIRA_PORTFOLIO[k])
 # ambiguous rather than defaulting to either side.
 STOREFRONT_INSTANCE_MARKERS = [
     'exampleco', 'example program', 'exampleprogram', 'al-ExampleProgram', 'ExampleClient', 'ExampleClient',
-    'mastercard', 'mcm', 'ExampleClient', 'agora', 'cib', 'saib', 'entertainer',
-    'aaib', 'demo marketplace',
+    'mastercard', 'exampleclient b', 'people suite', 'agora', 'examplebank c', 'examplebank b', 'entertainer',
+    'examplebank d', 'demo marketplace',
 ]
 STOREFRONT_PRODUCT_MARKERS = [
     'builder', 'template', 'analytics', 'storefront api', 'sdk', 'subscription',
@@ -140,7 +140,7 @@ def resolve_storefront(text):
     product = any(m in text for m in STOREFRONT_PRODUCT_MARKERS)
     instance = any(m in text for m in STOREFRONT_INSTANCE_MARKERS)
     if product and not instance:
-        return 'Example App'
+        return 'commerce-suite'
     if instance and not product:
         return 'marketplace'
     return None
@@ -160,8 +160,8 @@ PROJECT_MAP = {
     'work/platform': 'platform',
     'ExampleVendor': 'platform',
     'fulfillment': 'platform',
-    'ecommerce': 'Example App',
-    'seller portal': 'Example App',
+    'ecommerce': 'commerce-suite',
+    'seller portal': 'commerce-suite',
 }
 
 # Explicitly not a Work portfolio -- personal brand or cross-cutting admin.
@@ -210,7 +210,7 @@ NODE_PORTFOLIO = {
     'root-b2c': 'b2c',
     'platsvc': 'platform',
     'old': 'marketplace',
-    'new': 'Example App',
+    'new': 'commerce-suite',
 }
 _NODE_PARENTS = None
 

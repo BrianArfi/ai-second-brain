@@ -107,7 +107,7 @@ def process_data(csv_path):
     # Generate Report
     months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
     
-    print("# Example App Financial Model")
+    print("# Commerce Suite Financial Model")
     print("Based on Sales Budget 2026_v3.11\n")
     
     # 2026 Table

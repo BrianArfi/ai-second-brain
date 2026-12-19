@@ -63,7 +63,7 @@ The `channels.json` file is the source of truth for channel mappings.
 ## Client Mappings
 ### Work
 - **Platform**: Infrastructure, Logistics, Core Services.
-- **Marketplace**: Regional programs (ExampleCo, ExampleClient, MasterCard, ExampleClient).
+- **Marketplace**: Regional programs (ExampleCo, ExampleClient B, ExampleClient C, ExampleClient).
 - **E-Comm**: Seller Portal, Example App.
 
 ### Secondary

@@ -73,12 +73,12 @@ except ImportError:      # tagger missing -> cards degrade to unfiltered, never 
 PORTFOLIO_TITLE_HINTS = {
     'marketplace': ['marketplace', 'market place'],
     'platform': ['platform'],
-    'b2c': ['b2c', 'superapp', 'super app'],
-    'Example App': ['Example App', 'Example App', 'Example App',
-                      'seller portal', ' sp ', 'pim', 'oms'],
+    'b2c': ['b2c', 'example app'],
+    'commerce-suite': ['commerce suite',
+                       'seller portal', ' sp ', 'pim', 'oms'],
 }
 # "storefront" is deliberately absent above: Marketplace owns the storefront
-# instances and Example App owns the storefront product, so the word
+# instances and Commerce Suite owns the storefront product, so the word
 # alone decides nothing. resolve_storefront() reads the surrounding context.
 
 SPRINT_TITLE_WORDS = ('sprint', 'backlog', 'refinement', 'grooming')
@@ -380,7 +380,7 @@ def channel_label(item, channel_names, resolve_user):
 # ------------------------------------------------------------------ portfolio --
 
 def infer_meeting_portfolios(event):
-    """Which of the owner's four portfolios this meeting is actually about.
+    """Which of the owner's portfolios this meeting is actually about.
 
     Returns a set, because some standups genuinely straddle two ("B2C + SP + PIM").
     An empty set means "could not tell" and the caller must NOT filter, otherwise

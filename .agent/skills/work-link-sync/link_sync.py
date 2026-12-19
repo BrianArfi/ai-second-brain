@@ -91,7 +91,7 @@ def update_spreadsheet(sheets, component, url, name, feature=None, force=False):
 
     The sheet is L0: Product | L1: Component | L2: Feature | Documents/Links.
     Matching is on L1 under ANY L0. The original version required L0 to be the
-    literal string 'Shared Components', so a real row under 'Example App'
+    literal string 'Shared Components', so a real row under 'Commerce Suite'
     reported 'no rows found' and silently did nothing (seen 29 Jul 2026 on the
     Work Fulfillment Service PRD).
 

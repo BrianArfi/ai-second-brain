@@ -16,7 +16,7 @@ c:\Users\you\Product Repo\
 │       └── [client-name]/           # e.g., Work, Secondary
 │           ├── backlog.md           # Client-level backlog (optional)
 │           └── products/
-│               └── [project-name]/  # e.g., b2c-superapp, seller-portal
+│               └── [project-name]/  # e.g., example-app, seller-portal
 │                   └── backlog.md   # Project-level backlog
 ```
 
