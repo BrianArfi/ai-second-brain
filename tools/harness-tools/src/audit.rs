@@ -356,16 +356,38 @@ pub struct Auditor {
     content: Vec<ContentRule>,
     paths: PathRules,
     pub deny: Denylist,
-    skip: Vec<String>,
+    /// (path prefix, Some(rule id) for a rule-scoped skip, None for a whole-path skip)
+    skip: Vec<(String, Option<String>)>,
+}
+
+fn path_matches(prefix: &str, path: &str) -> bool {
+    path == prefix || path.starts_with(&format!("{prefix}/"))
 }
 
 impl Auditor {
+    /// Each skip line is `PATH` (skip the path entirely) or `PATH RULE` (skip only that
+    /// rule on that path; the rule id is the one a finding prints, for example
+    /// `blocked-filename`, and `denylist` covers every denylist term).
     pub fn new(deny: Denylist, skip: Vec<String>) -> Auditor {
+        let skip = skip
+            .iter()
+            .filter_map(|l| {
+                let mut it = l.split_whitespace();
+                let path = it.next()?.trim_end_matches('/').to_string();
+                Some((path, it.next().map(|r| r.to_string())))
+            })
+            .collect();
         Auditor { content: generic_rules(), paths: PathRules::default(), deny, skip }
     }
 
+    /// True when the whole path is skipped (a path-only line).
     pub fn is_skipped(&self, path: &str) -> bool {
-        self.skip.iter().any(|p| path == p || path.starts_with(&format!("{p}/")))
+        self.skip.iter().any(|(p, r)| r.is_none() && path_matches(p, path))
+    }
+
+    fn rule_skipped(&self, path: &str, rule: &str) -> bool {
+        let id = rule.split_whitespace().next().unwrap_or("");
+        self.skip.iter().any(|(p, r)| r.as_deref() == Some(id) && path_matches(p, path))
     }
 
     /// Audit one file. `bytes` is None when the content is not available.
@@ -414,7 +436,7 @@ impl Auditor {
                 }
             }
         }
-        out.into_iter().collect()
+        out.into_iter().filter(|f| !self.rule_skipped(path, &f.rule)).collect()
     }
 }
 
@@ -513,6 +535,37 @@ mod tests {
     fn bad_denylist_line_errors_without_the_term() {
         let e = Denylist::parse("re:(unclosed\n").err().unwrap();
         assert!(e.contains("line 1") && !e.contains("unclosed"));
+    }
+
+    #[test]
+    fn rule_scoped_skip_suppresses_only_that_rule() {
+        let a = Auditor::new(
+            Denylist::default(),
+            parse_skip_list("# c\n.agent/scripts/harness_secrets.py blocked-filename\n"),
+        );
+        let p = ".agent/scripts/harness_secrets.py";
+        // clean content: the blocked-filename finding is gone
+        assert!(a.scan(p, Some(b"print('ok')\n")).is_empty());
+        // another path with the same kind of name still fires
+        assert_eq!(rules(&a.scan(".agent/scripts/other_secrets.py", Some(b"x\n"))), vec!["blocked-filename"]);
+    }
+
+    #[test]
+    fn rule_scoped_skip_still_reports_content_and_denylist() {
+        let a = Auditor::new(
+            Denylist::parse("acme\n").unwrap(),
+            parse_skip_list("tools/s_secrets.py blocked-filename\n"),
+        );
+        let f = a.scan("tools/s_secrets.py", Some(b"at /home/someuser\nacme here\n"));
+        assert_eq!(rules(&f), vec!["home-path", "denylist term=1"]);
+        assert!(!a.is_skipped("tools/s_secrets.py"));
+    }
+
+    #[test]
+    fn path_only_skip_line_keeps_whole_path_meaning() {
+        let a = Auditor::new(Denylist::parse("acme\n").unwrap(), parse_skip_list("tools/x_secrets.py\n"));
+        assert!(a.is_skipped("tools/x_secrets.py"));
+        assert!(a.scan("tools/x_secrets.py", Some(b"/home/someuser acme\n")).is_empty());
     }
 
     #[test]

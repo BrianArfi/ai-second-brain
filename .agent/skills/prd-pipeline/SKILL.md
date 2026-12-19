@@ -39,7 +39,7 @@ Harvest      Draft V1     Crucible    User OK     Tickets
 |---|---|---|
 | **Local Workspace** | `find_by_name`, `grep_search`, `view_file` on `product-second-brain/` | Existing PRDs, BRDs, meeting notes, backlogs, related markdown files |
 | **Google Drive** | Secondary Drive Connector (`search`, `read`) | Related docs, research, meeting transcripts, decision logs |
-| **Slack** | Secondary Slack Connector (`history`) | Recent discussions in relevant channels — pain points, feature requests, complaints |
+| **Slack** | Secondary Slack Connector (`history`) | Recent discussions in relevant channels, pain points, feature requests, complaints |
 | **ClickUp** | ClickUp Connector (`get_tasks`, `get_list`) | Existing tickets, epics, bug reports, backlog items related to the project |
 | **User Input** | The raw idea, brief, or BRD provided by the user | Core intent and constraints |
 
@@ -78,13 +78,13 @@ Harvest      Draft V1     Crucible    User OK     Tickets
 **Role**: Senior Product Manager. Draft PRD V1 using the harvested context.
 
 ### Mandatory Rules
-1. **Follow the template**: Use `templates/prd_template.md` as the structural backbone. Every section must be filled — NO "TBD" or "To be defined" allowed.
+1. **Follow the template**: Use `templates/prd_template.md` as the structural backbone. Every section must be filled, NO "TBD" or "To be defined" allowed.
 2. **Use the Marketplace Product Manager skill** as a quality reference (see `marketplace-product-manager/SKILL.md`).
 3. **Gherkin is mandatory**: Every user story must have Given-When-Then acceptance criteria where every `Then` clause is objectively measurable.
 4. **INVEST validation**: Each user story must pass INVEST criteria (Independent, Negotiable, Valuable, Estimable, Small, Testable). For individual story refinement, reference the `user-story-writer/SKILL.md` skill.
 5. **Mermaid diagrams required**: At least 1 architecture diagram and 1 user flow diagram.
 6. **Quantify everything**: No vague statements like "improve performance." Use numbers, percentages, time bounds.
-7. **No emdashes (`—`)**: Use regular hyphens (`-`) exclusively for all formatting and punctuation.
+7. **No long dashes**: Use regular hyphens (`-`) exclusively for all formatting and punctuation.
 8. **PRD rules**: Follow `prd_rules.md` (Ed Biden's 23 rules). Pick the tier (S/M/L) first. Tier S skips the Crucible score and the 8-story minimum. Page one is the Problem page and names no solution; it is shown to the owner alone and agreed before the rest is drafted. Write the success metric before the features.
 
 ### Output

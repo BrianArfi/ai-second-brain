@@ -39,7 +39,7 @@ are waiting on the owner for), this is the mirror: things the owner is waiting o
   session cannot tell whether the thing was delivered, reassigned, or abandoned, and the
   only way back is to re-derive it from Slack. `--note` is optional so the cron sweeps that
   call `close` unattended keep working.
-- `touch <id>`: record a nudge — resets `since` to now (SLA clock restarts) and stamps
+- `touch <id>`: record a nudge, resets `since` to now (SLA clock restarts) and stamps
   `last_nudge_at`.
 
 ## Usage
@@ -95,7 +95,7 @@ python3 .agent/skills/waiting-watchdog/scripts/waiting_watchdog.py touch WAIT-00
   log, in addition to the existing summary line, so breaches are visible in
   `waiting_watchdog_cron.log` even between SOP-run `report` reads.
 - Retention: `answered`/`dropped` items are pruned 14 days after `closed_at`.
-- Cron design (not installed by this skill — install is an integration-stage step):
+- Cron design (not installed by this skill, install is an integration-stage step):
   `7 * * * * flock -n /tmp/waiting_watchdog.lock python3 <abs>/waiting_watchdog.py sweep >> .agent/skills/waiting-watchdog/waiting_watchdog_cron.log 2>&1`.
   Since 14 Oct 2026 the hourly line is `sweep --check-slack --check-probes && notify`
   (the owner: progress on a wait should reach him within the hour, not at the next update).
@@ -103,7 +103,7 @@ python3 .agent/skills/waiting-watchdog/scripts/waiting_watchdog.py touch WAIT-00
   `ratelimited` answer waits `retry_after` and retries. No model call in the cron.
 - `--check-slack` reuses the `SLACK_USER_TOKEN` from `.agent/skills/slack-connector/token.env`
   (same auth as the mention ledger). It parses the source `permalink` to get channel + thread
-  ts, then treats any non-owner message in that thread posted after `since` as a reply —
+  ts, then treats any non-owner message in that thread posted after `since` as a reply,
   conservative by design (doesn't try to match the specific owner's Slack user ID, since
   that mapping isn't guaranteed at add-time).
 - `touch` is for a manual nudge you've sent the owner: it resets the SLA clock (`since=now`)
@@ -111,6 +111,6 @@ python3 .agent/skills/waiting-watchdog/scripts/waiting_watchdog.py touch WAIT-00
 - Heartbeat: `sweep` appends one row to `dashboard-data/agent_heartbeat.jsonl` via
   `.agent/scripts/heartbeat.py` (best-effort; missing heartbeat script does not fail sweep).
 - This skill's `tickets.json`/mention-ledger/fathom-registry access is **read-only never**
-  in this version — it only reads its own state file and (optionally) Slack. Integration
+  in this version: it only reads its own state file and (optionally) Slack. Integration
   wiring (dashboard route, workflow embeds, cron install, seed data) happens in a later
   serialized integration stage, not here.

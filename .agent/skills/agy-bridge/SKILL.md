@@ -77,34 +77,7 @@ Every attempt is logged to `dashboard-data/agy_usage_log.jsonl` with tokens + la
 - `counterfactual_usd` = tokens × the **claude_fallback tier's** $/Mtok (what Claude would cost)
 - `saving_usd` = counterfactual − actual
 
-Token counts: **agy = estimated** (CLI exposes none; chars/4, flagged). Historical z.ai rows in the
-log carry exact counts from the API `usage` field; they stay valid for replay.
-
-⚠️ **Since the z.ai retirement every live backend is `agy`, which is flat-rate**, so `actual_usd`
-is $0 on essentially every new row and `saving_usd` equals the full Claude counterfactual. Read
-`--report` as "Claude quota avoided", not as money saved against a metered bill.
-
-**Flat-rate backends (agy):** the owner pays a flat Antigravity subscription, so a call to `agy` has
-$0 marginal cost. `models.json` `backends.agy.flat_rate: true` marks this; `run.py` records
-`actual_usd=0` + `cost_model:"subscription_flat"` for those rows and keeps the would-be per-token
-figure in `metered_equiv_usd` so it isn't lost. `saving_usd` for a flat-rate call is the full
-`counterfactual_usd` (what the same work would have cost on Claude), not `counter - metered`.
-zai/kimi stay metered (real per-token quota, `zai_quota_mult`/promo windows can run out) unless
-their own `flat_rate` flag is confirmed later. `--report`/`--analyze` label backends
-flat-rate/metered and print `claude_quota_saved_usd` (sum of `counterfactual_usd` routed to
-flat-rate backends). Old log rows (pre-fix, no `cost_model`) are reinterpreted correctly at
-read time in `aggregate()` from the backend's current `flat_rate` flag, not from stored fields.
-
-- `python3 run.py --report` → savings by task + model, with the flat subscription fees shown as
-  context (never folded into per-call cost).
-- Dashboard: `python3 dashboard/server.py` → `localhost:3737` → **"💸 Cost / Savings" tab** reads
-  `GET /api/agy-cost` (the `agy_cost_summary.json` that every call rolls up).
-
-⚠️ **Decision locked (2026-07-04), now moot on the cost axis:** cost logs showed Gemini 3.5 Flash
-($1.50/$9) pricier per-call than Haiku ($1/$5), with glm-5.2 ($0.60/$2.20) ~50% cheaper. The owner
-kept **Flash at the head of `bulk-cheap`** anyway, because their Gemini subscription was otherwise
-idle and utilizing it beat per-call savings. With z.ai retired 2026-07-27 the cheaper alternative
-is gone, so Flash leads on the original rationale alone. See `_bulk_cheap_note` in models.json.
+Token counts, flat-rate accounting, the `--report` command, the dashboard tab and the locked Flash-first decision: `references/cost-telemetry.md`. Read `--report` as "Claude quota avoided", not money saved, since every live backend is flat-rate `agy`.
 
 ## Time-of-day routing
 
@@ -166,34 +139,7 @@ default and that guard needs to be per-account rather than inherited.
 - **zai**: RETIRED 2026-07-27, no setup needed. To restore: re-subscribe at https://z.ai/subscribe,
   refresh `ZAI_API_TOKEN` in `token.env`, confirm with `--doctor`, then clear `backends.zai.retired`
   and re-add the candidate to the chains you want it in.
-- **9router** (`type: openai-compatible`): a local router on `127.0.0.1:20128`. No token: it holds
-  the upstream subscription itself, which is what `no_auth: true` means. `--doctor` reports whether
-  the daemon is up, because a credential check would call it healthy while every call gets
-  connection-refused. It proxies the SAME Antigravity subscription `agy` uses, so it is wired in as
-  the LAST bulk-cheap candidate, never ahead of the agy entries. What it adds is no subprocess per
-  call, exact token counts where the CLI estimates, and the `bpm/*` models agy cannot reach.
-
-  **Text only.** On 2026-08-21 all seven Gemini models tested through it accepted audio, discarded
-  it, and returned invented text with no error. Never route audio through a proxy without proving
-  it forwards the audio first -- `meeting-recorder/transcribe.py --verify-providers` is that proof,
-  and exists because of this.
-
-- **ollama** (`type: openai-compatible`): local weights on `127.0.0.1:11434/v1`. No token, no cloud,
-  no quota. It exists so a weak open model has a job it can actually do: one narrow prompt in, text
-  out, no tools.
-
-  **Use the `/v1` path, never `/api/generate`.** The native path returns the model's raw tool-call
-  JSON inside the message body. Nothing parses it, so the app prints it as the reply, which is how
-  a gpt-oss session ends up showing `{"file_path": ...}` blocks on screen instead of reading a file.
-  The `/v1` endpoint returns parsed content and a real `tool_calls` array.
-
-  The daemon is not always on loopback: it may run in WSL, in a container, or on another machine.
-  Set `OLLAMA_BASE_URL` rather than editing `models.json`, because the same config is read from all
-  three checkouts. `--doctor` and `--setup` report whether it is reachable.
-
-  It is the LAST candidate in `bulk-cheap`, `cross-lineage` and `draft`, and is deliberately absent
-  from `reasoning`. A local 120B is what you fall back to when nothing else is reachable, not what
-  you lead with, and it never gets the tasks where the reasoning is the deliverable.
+- **9router** and **ollama** (both `type: openai-compatible`, local, no token): setup, the text-only warning for 9router, and the `/v1` path rule for ollama are in `references/local-backends.md`. Both sit last in their chains.
 
 Adding any OpenAI-compatible endpoint is now a `models.json` entry, not code: set `type`,
 `base_url`, and either `token_env` or `no_auth`. Add `base_url_env` when the host can move.

@@ -45,7 +45,7 @@ curl -s http://localhost:8060/                   # liveness (200 = alive)
 curl -s http://localhost:3737/api/vexa-health | python3 -m json.tool   # full health
 ```
 
-Deploying a rebuild — the service holds the binary open, so `cp` fails with
+Deploying a rebuild: the service holds the binary open, so `cp` fails with
 `Text file busy`. Move it aside first:
 
 ```bash
@@ -57,7 +57,7 @@ systemctl --user restart meetbot.service
 ```
 
 The service deliberately runs `bin/meetbot-live`, a **snapshot copy**, not
-`target/release/meetbot` — so an in-progress rebuild can never be picked up by a restart
+`target/release/meetbot`, so an in-progress rebuild can never be picked up by a restart
 mid-meeting.
 
 ## Sending a bot by hand
@@ -80,7 +80,7 @@ selector that failed. Reach for it first when Google changes the Meet UI.
 ## Cutover and rollback
 
 Cutover is the `MEETBOT=1 VEXA_API_BASE=...` prefix on crontab line 29. Rollback is
-removing it. **Back up the crontab before editing it** — see
+removing it. **Back up the crontab before editing it**: see
 [[feedback_crontab_edit_safety]].
 
 ```bash
@@ -98,20 +98,20 @@ independently fatal: `navigator.webdriver === true` (chromiumoxide appends
 `--enable-automation` from its own DEFAULT_ARGS, so `--disable-blink-features=AutomationControlled`
 is mandatory) and a `HeadlessChrome` UA token. Symptom is identical for both:
 `You can't join this video call`, refused in ~5 s, no name field and no join button at
-all. A merely *stale* UA version is survivable — do not chase that.
+all. A merely *stale* UA version is survivable; do not chase that.
 
 **Meet reuses the same copy for two different failures.** `You can't join this video
 call` means BOTH "refused before the green room" and "your knock was declined". They
 have completely different causes. Check whether the log shows a `clicked join` line
-before the denial — that is the only thing distinguishing them.
+before the denial; that is the only thing distinguishing them.
 
 **The bot joins as the owner, so it can eject the owner.** When the same identity is already in
 the call, Meet offers `Join here too` AND `Switch here`. `Switch here` MOVES the session
-to the bot and drops the owner's — it did exactly that during a live team meeting. `JOIN_BUTTON_TEXTS` order is load-bearing: `Join here too` must sit above the
+to the bot and drops the owner's; it did exactly that during a live team meeting. `JOIN_BUTTON_TEXTS` order is load-bearing: `Join here too` must sit above the
 bare `Join` prefix, and `Switch here` must never be in that list.
 
 **`Join here too` is hidden behind a collapsed disclosure.** It lives inside
-`Other ways to join`, whose collapsed children have a zero-size bounding box — and the
+`Other ways to join`, whose collapsed children have a zero-size bounding box, and the
 matcher skips zero-size elements. So the ONLY visible control is the session-stealing
 one. Expand the disclosure before searching for a join control. This is why the logs
 honestly read "the only control offered was Switch here" while the owner could plainly see
@@ -124,7 +124,7 @@ new selector anchored on visible text inherits this hazard.
 
 **A revoked Google session is worse than no session.** When Google invalidates the
 stored login server-side, the cookies remain on disk (expiry years out) but Chrome still
-sends them, Google rejects them and bounces to `/landing?pli=1` — which kills the guest
+sends them, Google rejects them and bounces to `/landing?pli=1`, which kills the guest
 path too, so BOTH join routes die at once. Symptom: `clicked join` followed by a
 navigation to `landing?...pli=1`. Remedy is re-seeding the profile, not clearing it.
 Watch whether a re-seeded session survives more than a day: if it keeps getting revoked,
@@ -138,7 +138,7 @@ whole room sees it.
 
 **Recurring meetings share one Meet code.** `vexa_state.json` is keyed by
 `platform/code`, so before 20 Jul the first occurrence permanently suppressed every
-later one — four of that day's meetings were blocked by records from 8-17 Jul, silently.
+later one; four of that day's meetings were blocked by records from 8-17 Jul, silently.
 Only an occurrence already handled **today** may suppress a join.
 
 **Zero-segment terminal rows are not all the same.** `completed` + 0 segments is a
@@ -147,7 +147,7 @@ recorder failure and raises a **fail** heartbeat. The client checks status BEFOR
 segment count; reversing that order laundered real losses into green heartbeats.
 
 **cmd_auto reads the work calendar only** (`gcal --profile <work profile>`; LOCAL.md names it). Meetings on the owner's
-personal calendar are invisible to it — that is not a meetbot bug and vexa behaves the
+personal calendar are invisible to it; that is not a meetbot bug and vexa behaves the
 same.
 
 ## Signed-in profile
@@ -156,7 +156,7 @@ The bot joins as an invited participant using a persistent Chrome profile at
 `data/bot-profile` (config key `profile_template`). Anonymous guests lose: Meet runs a
 bot check on the knock itself and auto-declines in ~1.5 s.
 
-Each session gets a **copy** of that profile — Chrome locks a `user-data-dir`, so
+Each session gets a **copy** of that profile; Chrome locks a `user-data-dir`, so
 concurrent bots sharing one would fight over it, and a session must never be able to
 invalidate the stored login. Caches are skipped so the copy stays cheap.
 
@@ -170,7 +170,7 @@ $HOME/.cache/ms-playwright/chromium-1228/chrome-linux64/chrome \
 ```
 
 Sign in with the **work** account, then close the window. Use the same Chromium binary
-meetbot uses — a session seeded in a different browser build gets re-verified by Google.
+meetbot uses; a session seeded in a different browser build gets re-verified by Google.
 
 ## Observability
 
@@ -178,7 +178,7 @@ The dashboard probe reads the **crontab** to decide which recorder is in charge,
 both ports answer while vexa is warm and liveness cannot identify the owner. The payload
 carries an explicit `backend` field; an undeterminable backend reports `unknown`, never
 green. Verify the monitor can go RED (`systemctl --user stop meetbot.service`, re-probe)
-after touching it — a monitor that cannot go red is decoration.
+after touching it; a monitor that cannot go red is decoration.
 
 `/tmp/vexa_auto.log` gets one line per cron cycle even when nothing happens, so log
 staleness is a real signal rather than being indistinguishable from an idle day.

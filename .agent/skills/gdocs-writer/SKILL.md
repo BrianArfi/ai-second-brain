@@ -1,6 +1,6 @@
 ---
 name: Google Docs Writer (Legacy)
-description: Legacy skill — upload markdown as formatted Google Docs via MCP HTML conversion. Prefer gdocs-create for new docs and work/personal-drive-connector for updates.
+description: Legacy skill that uploads markdown as formatted Google Docs via MCP HTML conversion. Prefer gdocs-create for new docs and work/personal-drive-connector for updates.
 ---
 
 If LOCAL.md exists in this folder, read it first: it holds this workspace's own names, paths and ids.
@@ -24,4 +24,4 @@ python3 .agent/skills/gdocs-writer/scripts/gdocs_writer.py upload \
   --parent-id "<YOUR_DRIVE_ID>"
 ```
 
-**Limitations:** DOCX output is ~40KB — hard to read/pass in the same session.
+**Limitations:** DOCX output is ~40KB, hard to read/pass in the same session.

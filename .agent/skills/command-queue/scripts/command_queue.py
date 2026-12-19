@@ -23,7 +23,6 @@ stays active as a backstop. See SKILL.md for the residual-risk note.
 import argparse
 import json
 import os
-import re
 import shlex
 import subprocess
 import sys
@@ -48,20 +47,20 @@ RUNS_DIR = os.path.join(BASE_DIR, 'journal', 'ai_runs')
 def _owner_id():
     """The `by` value that marks the owner's command comments.
 
-    Order: env COMMAND_QUEUE_OWNER_ID, then an `owner_id: <value>` line in this
-    skill's LOCAL.md, then the generic default 'owner'.
+    Order: env COMMAND_QUEUE_OWNER_ID, then `COMMAND_QUEUE_OWNER_ID` in local.json
+    next to SKILL.md (so unattended cron runs see it too), then the generic
+    default 'owner'.
     """
     env = os.environ.get('COMMAND_QUEUE_OWNER_ID', '').strip()
     if env:
         return env
-    local = os.path.join(os.path.dirname(__file__), '..', 'LOCAL.md')
     try:
-        with open(local, encoding='utf-8') as fh:
-            for line in fh:
-                m = re.match(r'\s*[-*]?\s*owner_id\s*:\s*(\S+)', line)
-                if m:
-                    return m.group(1).strip('`"\'')
-    except OSError:
+        with open(os.path.join(os.path.dirname(__file__), '..', 'local.json'),
+                  encoding='utf-8') as fh:
+            value = json.load(fh).get('COMMAND_QUEUE_OWNER_ID')
+        if value not in (None, ''):
+            return str(value).strip()
+    except (OSError, ValueError, AttributeError):
         pass
     return 'owner'
 

@@ -31,7 +31,7 @@ Provide the `_fathom_session` cookie one of three ways:
 Get it from the owner's Chrome: DevTools → Application → Cookies → `https://fathom.video` →
 click `_fathom_session` → copy the full value from the bottom "Cookie Value" panel. It is
 `HttpOnly`, so it won't appear in JS; it must be read from DevTools. **Session cookies
-expire** — if you get a `sign_in` redirect, ask the owner to refresh it.
+expire**: if you get a `sign_in` redirect, ask the owner to refresh it.
 
 ## Usage
 ```bash

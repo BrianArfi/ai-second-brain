@@ -65,6 +65,10 @@ behave as before.
 `.harness-audit-skip` (repo root) lists path prefixes that are not scanned: legal files
 and test fixtures for leak detectors. Keep it short and put no names in it.
 
+A line is `PATH` (skip the path entirely) or `PATH RULE` (skip only that one rule on that
+path, for example `.agent/scripts/harness_secrets.py blocked-filename`). The rule is the id
+a finding prints. Content and denylist checks still run on a path with a rule-scoped line.
+
 ## pull (bring harness files into a consumer checkout)
 
 ```
